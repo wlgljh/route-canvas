@@ -1,4 +1,5 @@
 """Exercise the real generated files. No network connection leaves 127.0.0.1."""
+from contextlib import closing
 import importlib.util
 import http.client
 import json
@@ -84,6 +85,35 @@ class AdapterTests(unittest.TestCase):
             path.with_name(path.name+'-wal').touch()
             with self.assertRaises(ValueError):
                 m._open(path)
+
+    def test_renamed_filter_is_not_empty_or_matched(self):
+        m = module('parts')
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / 'stock.db'
+            with closing(sqlite3.connect(path)) as db:
+                db.execute(m._SCHEMA)
+                db.executemany('INSERT INTO parts_stock VALUES (?,?,?,?,?,?,?)', m._FIXTURES)
+                db.commit()
+            # A real warehouse and a value coinciding with the old column name.
+            actual = '/stock?sku=007&site=SHA'
+            absent = '/stock?sku=007&site=depot'
+            with closing(m._open(path)) as con:
+                self.assertEqual(m.dispatch(con, actual)[1]['available'], 19)
+                self.assertEqual(m.dispatch(con, absent)[0], 404)
+            with closing(sqlite3.connect(path)) as db:
+                db.execute('ALTER TABLE parts_stock RENAME COLUMN depot TO warehouse')
+                db.commit()
+            with closing(m._open(path)) as con:
+                dqs = getattr(sqlite3, 'SQLITE_DBCONFIG_DQS_DML', None)
+                if dqs is not None and hasattr(con, 'setconfig'):
+                    self.assertFalse(con.getconfig(dqs))
+                for request in (actual, absent):
+                    self.assertEqual(m.dispatch(con, request)[0], 422)
+                if dqs is not None and hasattr(con, 'setconfig'):
+                    # Exercise qualified identifiers independently of setconfig.
+                    con.setconfig(dqs, True)
+                    for request in (actual, absent):
+                        self.assertEqual(m.dispatch(con, request)[0], 422)
 
     def test_many(self):
         m = module('many')
