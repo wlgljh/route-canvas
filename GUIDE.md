@@ -47,4 +47,23 @@ python route_find_stock.py --db snapshot.sqlite --request "/stock?sku=B-204&site
 
 需要实际 HTTP 通信时，用 --serve 替换 --request 及其参数。只允许本机临时测试。程序会打印含有临时路径的本机地址，不要转发、对外映射或用于生产。10 分钟后退出，也可按 Ctrl+C 停止。
 
-项目源码与反馈入口 https://github.com/wlgljh/route-canvas 。反馈仅提供虚构的最小案例，不要上传业务文件或真实访问地址。
+## 库存变化实测
+
+目标是判断上海仓库存变动时，深圳仓有没有跟着变。这个练习用免费桌面版导出的真实查询，全部数据都是虚构的。
+
+解压[双仓样例包](https://github.com/wlgljh/route-canvas/releases/download/v1.0.0/RouteCanvas-stock-example.zip)，或从[示例文件夹](https://github.com/wlgljh/route-canvas/tree/main/examples)下载 `stock_walkthrough.py`、`route_find_stock.py` 和 `stock.route.json`。在这些文件所在的目录打开终端，执行下面的命令。需要 Python 3.10+，无需安装第三方包。
+
+```sh
+python stock_walkthrough.py demo-stock
+```
+
+脚本在新目录创建两份 SQLite 快照，并各执行两次 GET 查询。它不会覆盖已有目录。要检查桌面端，可依次打开两份副本，每次加载 `stock.route.json` 方案，再将下方请求贴到 GET 框中按 F5。
+
+| 请求 | before.sqlite | after.sqlite | 可用库存变化 |
+| --- | ---: | ---: | ---: |
+| `/stock?sku=B-204&site=SHA` | 128 | 116 | −12 |
+| `/stock?sku=B-204&site=SZX` | 42 | 42 | 0 |
+
+只核对一个接口时，上述脚本就能完成。若还要先查仓库代号、把上一步返回值传给库存查询、再批量核对断言，可看[独立联调包的七个验收用例](https://github.com/wlgljh/route-canvas/blob/main/docs/route-check.md)。该包统一价 99 元，工作台和本节示例免费。
+
+[项目源码与反馈入口](https://github.com/wlgljh/route-canvas)。反馈仅提供虚构的最小案例，不要上传业务文件或真实访问地址。

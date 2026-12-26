@@ -4,6 +4,8 @@
 
 [下载 Windows x64 便携版](https://github.com/wlgljh/route-canvas/releases/latest/download/RouteCanvas-win-x64.zip) · [先看生成的 Python](examples/route_find_stock.py) · [示例方案](examples/stock.route.json) · [使用说明](GUIDE.md)
 
+[用虚构数据核对两份库存快照](GUIDE.md#库存变化实测) · [可选多路由联调包的验收样例与价格](docs/route-check.md)
+
 ![Route Canvas，SKU 和仓库两条连线映射到库存表，右边显示零件名、可用量和预留量](docs/workspace.png)
 
 ## 先试一个两仓查询

@@ -22,6 +22,22 @@ def module(name):
 
 
 class AdapterTests(unittest.TestCase):
+    def test_two_snapshots(self):
+        demo = OUT.parent / 'examples' / 'stock_walkthrough.py'
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = pathlib.Path(tmp) / '双仓 001'
+            args = [sys.executable, '-B', str(demo), str(folder)]
+            result = subprocess.run(args, check=True, capture_output=True, timeout=10)
+            self.assertEqual(json.loads(result.stdout), {
+                'SHA': {'before':128, 'after':116, 'delta':-12},
+                'SZX': {'before':42, 'after':42, 'delta':0}})
+            for key, amount in [('before', 128), ('after', 116)]:
+                cli = [sys.executable, '-B', str(OUT/'parts.py'), '--db', str(folder/(key+'.sqlite')),
+                       '--request', '/stock?sku=B-204&site=SHA']
+                value = subprocess.run(cli, check=True, capture_output=True, timeout=10)
+                self.assertEqual(json.loads(value.stdout)['body']['available'], amount)
+            self.assertNotEqual(subprocess.run(args, capture_output=True, timeout=10).returncode, 0)
+
     def test_inputs(self):
         m = module('parts')
         db = m._open(None)
