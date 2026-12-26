@@ -1,0 +1,116 @@
+{
+  "format": "route-check/report-1",
+  "compared": true,
+  "checks": 7,
+  "failed": 1,
+  "changed": 2,
+  "results": [
+    {
+      "id": "shanghai",
+      "title": "查上海仓代号",
+      "route": "depots",
+      "path": "/depots",
+      "method": "Depot.lookup",
+      "expected": 200,
+      "status": 200,
+      "previous": 200,
+      "passed": true,
+      "errors": [],
+      "upstream": [],
+      "changes": []
+    },
+    {
+      "id": "relay",
+      "title": "沿用上一步仓库查询库存",
+      "route": "stock",
+      "path": "/stock",
+      "method": "PartStock.find_stock",
+      "expected": 200,
+      "status": 200,
+      "previous": 200,
+      "passed": false,
+      "errors": [
+        "值不符 /available"
+      ],
+      "upstream": [
+        "shanghai"
+      ],
+      "changes": [
+        "assertions",
+        "available"
+      ]
+    },
+    {
+      "id": "south",
+      "title": "深圳仓对照",
+      "route": "stock",
+      "path": "/stock",
+      "method": "PartStock.find_stock",
+      "expected": 200,
+      "status": 200,
+      "previous": 200,
+      "passed": true,
+      "errors": [],
+      "upstream": [],
+      "changes": []
+    },
+    {
+      "id": "duplicate",
+      "title": "同一零件跨仓冲突",
+      "route": "onlySku",
+      "path": "/stock-one",
+      "method": "StockItem.by_sku",
+      "expected": 409,
+      "status": 409,
+      "previous": 409,
+      "passed": true,
+      "errors": [],
+      "upstream": [],
+      "changes": []
+    },
+    {
+      "id": "list",
+      "title": "列表保留两个仓库",
+      "route": "search",
+      "path": "/stock-list",
+      "method": "StockList.by_sku",
+      "expected": 200,
+      "status": 200,
+      "previous": 200,
+      "passed": true,
+      "errors": [],
+      "upstream": [],
+      "changes": [
+        "items"
+      ]
+    },
+    {
+      "id": "zeros",
+      "title": "保留零件号前导零",
+      "route": "stock",
+      "path": "/stock",
+      "method": "PartStock.find_stock",
+      "expected": 200,
+      "status": 200,
+      "previous": 200,
+      "passed": true,
+      "errors": [],
+      "upstream": [],
+      "changes": []
+    },
+    {
+      "id": "miss",
+      "title": "错误零件号应为空",
+      "route": "stock",
+      "path": "/stock",
+      "method": "PartStock.find_stock",
+      "expected": 404,
+      "status": 404,
+      "previous": 404,
+      "passed": true,
+      "errors": [],
+      "upstream": [],
+      "changes": []
+    }
+  ]
+}

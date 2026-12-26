@@ -1,0 +1,9 @@
+/out/
+/tmp/
+*.user
+*.suo
+*.sqlite
+*.db
+*.sqlite3
+*.log
+*.route.json

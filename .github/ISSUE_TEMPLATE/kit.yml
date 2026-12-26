@@ -1,0 +1,36 @@
+name: 联调包适用性确认
+description: 询问多路由验收和快照对比。仅提供虚构示例，提交不产生订单。
+title: "[联调] "
+body:
+  - type: dropdown
+    id: goal
+    attributes:
+      label: 要解决的任务
+      options:
+        - 先确认现有桌面版功能
+        - 评估多路由联调包
+        - 有意按 99 元整包价购买 Route Check 1.0，先确认交接方式
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 系统与 Python 版本
+      placeholder: Windows 11 / Python 3.12
+    validations:
+      required: true
+  - type: textarea
+    id: expect
+    attributes:
+      label: 期望检查
+      description: 仅填写虚构的表名、字段和目标。无需公开联系方式、真实文件、业务数据或支付信息。
+      placeholder: 上一步返回仓库代号，下一步查库存。希望只在库存发生变化时提示。
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 资料检查
+      options:
+        - label: 未包含私人信息、真实数据库、访问凭证或付款资料。
+          required: true
