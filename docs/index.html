@@ -1,0 +1,1487 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <meta name="description" content="切换五组虚构 SQLite 双仓快照，逐条查看七项查询的预期、原值和现值。试试哪些变化会让联调失败，下载对应的 JSON 报告。">
+  <title>一次库存更新，影响了哪些查询？ · Route Check</title>
+  <style>* {
+  box-sizing: border-box;
+}
+:root {
+  --text: #16263e;
+  --sub: #52647f;
+  --blue: #1e4fcf;
+  --line: #dce3ed;
+  --pale: #eef4ff;
+  --green: #006849;
+  --red: #ab3222;
+  --surface: white;
+  --bg: #f5f7fb;
+  --mono: Consolas, "Courier New", monospace;
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  font-size: 16px;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+body,
+p,
+h1,
+h2,
+h3,
+pre {
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}
+button,
+a {
+  touch-action: manipulation;
+}
+button {
+  appearance: none;
+  cursor: pointer;
+  line-height: 1.45;
+  font: inherit;
+  color: inherit;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  padding: 0;
+}
+button[disabled] {
+  cursor: default;
+}
+a,
+.link {
+  color: var(--blue);
+  text-decoration: none;
+  font-weight: 600;
+}
+a:hover,
+.link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+:focus-visible {
+  outline: 3px solid #b45600;
+  outline-offset: 3px;
+  z-index: 1;
+}
+:focus:not(:focus-visible) {
+  outline: none;
+}
+#story,
+#kit,
+#checks,
+#detail {
+  scroll-margin-top: 16px;
+}
+.skip:not(:focus),
+.sr {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.skip:focus {
+  position: fixed;
+  z-index: 5;
+  left: 10px;
+  top: 10px;
+  padding: 12px;
+  background: white;
+}
+code,
+pre,
+textarea {
+  font-family: var(--mono);
+}
+.wrap {
+  margin: 0 auto;
+  width: calc(100% - 72px);
+  max-width: 1112px;
+}
+header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.top,
+.brand,
+.actions,
+.pair,
+.verdict,
+.counts,
+.link,
+.clicks,
+.query,
+.status,
+.marker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pair,
+.top {
+  justify-content: space-between;
+}
+.top {
+  min-height: 72px;
+}
+.brand strong {
+  font-size: 20px;
+  letter-spacing: -0.5px;
+}
+.actions a,
+.brand,
+.toolbar h2,
+.marker,
+.counts span,
+.link,
+footer a {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#small-save {
+  display: none;
+}
+.brand span {
+  color: var(--sub);
+  border-left: 1px solid var(--line);
+  padding-left: 14px;
+  font-size: 14px;
+}
+.actions {
+  font-size: 14px;
+  gap: 22px;
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  background: var(--blue);
+  border-radius: 9px;
+  padding: 10px 17px;
+  min-height: 42px;
+  white-space: nowrap;
+}
+.button:hover {
+  background: #123ca9;
+  text-decoration: none;
+}
+.ghost {
+  color: var(--sub);
+  padding-block: 10px;
+}
+.intro {
+  padding: 38px 0 24px;
+}
+.intro p {
+  color: var(--sub);
+}
+.intro .kicker {
+  font-size: 13px;
+  color: var(--blue);
+  font-weight: 700;
+  letter-spacing: 0.7px;
+}
+h1 {
+  font-size: 36px;
+  line-height: 1.35;
+  margin: 7px 0 9px;
+  letter-spacing: -1px;
+  text-wrap: balance;
+}
+h2 {
+  font-size: 23px;
+  line-height: 1.4;
+  letter-spacing: -0.4px;
+}
+h3 {
+  font-size: 19px;
+  line-height: 1.45;
+}
+#scenarios,
+.overview,
+.workbench,
+.offers,
+.trace {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+#scenarios {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+#scenarios button {
+  background: var(--surface);
+  font-size: 15px;
+  border: 1px solid var(--line);
+  font-weight: 600;
+  min-height: 52px;
+  padding: 9px 7px;
+  border-radius: 11px;
+}
+#scenarios span {
+  font: 14px var(--mono);
+  color: var(--sub);
+  margin-right: 10px;
+}
+#scenarios button:hover,
+.entry:hover {
+  background: #f8faff;
+  border-color: #a3bbf6;
+}
+#scenarios [aria-pressed="true"] {
+  border-color: var(--blue);
+  box-shadow: inset 0 0 0 1px var(--blue);
+  background: var(--pale);
+  color: var(--blue);
+}
+#scenarios [aria-pressed="true"] span {
+  color: var(--blue);
+}
+.overview {
+  grid-template-columns: minmax(0, 1.23fr) minmax(0, 1fr);
+}
+.outcome,
+.gate,
+.cases,
+#detail,
+.offers > div {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  box-shadow: 0 4px 14px rgba(34, 54, 92, 0.035);
+  min-width: 0;
+}
+.outcome,
+.gate {
+  padding: 23px 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+#item,
+.gate-label,
+.label,
+.tag {
+  font-size: 14px;
+  font-weight: 600;
+}
+.label,
+.outcome p {
+  color: var(--sub);
+}
+.tag {
+  padding: 3px 10px;
+  border-radius: 7px;
+  color: var(--blue);
+  background: var(--pale);
+  white-space: nowrap;
+}
+#transition {
+  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 54px minmax(0, 1fr);
+  text-align: center;
+  margin: 15px 0 17px;
+}
+#transition b {
+  font-size: 47px;
+  line-height: 1.18;
+  display: block;
+  letter-spacing: -1.2px;
+}
+#transition .label {
+  font-size: 13px;
+  margin-bottom: 3px;
+  font-weight: 400;
+}
+#now {
+  color: var(--blue);
+}
+.outcome p,
+.gate p,
+.offers p {
+  font-size: 15px;
+  line-height: 1.7;
+}
+.gate {
+  color: #f7faff;
+  background: #14294c;
+  border-color: #14294c;
+}
+.gate p,
+.gate-label {
+  color: #d1def3;
+}
+#modes,
+#filters {
+  display: flex;
+  gap: 5px;
+  padding: 4px;
+  border-radius: 11px;
+}
+#modes {
+  background: #0c1c36;
+}
+#modes button {
+  padding: 5px 14px;
+  min-height: 34px;
+  color: #e4eeff;
+  font-weight: 600;
+  font-size: 14px;
+}
+#modes button:hover {
+  background: #294573;
+}
+#modes [aria-pressed="true"] {
+  background: #fff;
+  color: #14397c;
+}
+#modes button:focus-visible {
+  outline-color: #ffc77c;
+}
+.verdict {
+  margin: 11px 0 6px;
+  gap: 10px;
+}
+.verdict strong {
+  font-size: 25px;
+  line-height: 1.4;
+}
+#signal {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 28px;
+  width: 28px;
+  text-align: center;
+  border-radius: 50%;
+  background: #ffc6b9;
+  color: #702200;
+}
+#signal.good {
+  background: #8ceac4;
+  color: #004332;
+}
+#exit {
+  font-size: 14px;
+  background: #263e61;
+  padding: 3px 9px;
+  border-radius: 6px;
+  color: #e1eafe;
+}
+.counts {
+  gap: 24px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #405574;
+  color: #d4def0;
+  font-size: 14px;
+}
+.counts b {
+  color: white;
+  margin-right: 5px;
+  font-size: 19px;
+}
+.toolbar {
+  margin: 32px 0 14px;
+}
+.link {
+  padding: 9px 0;
+  gap: 6px;
+  font-size: 14px;
+}
+.link span {
+  font: 600 13px var(--mono);
+}
+.workbench {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.24fr);
+  align-items: start;
+}
+.cases {
+  padding: 10px;
+}
+#filters {
+  padding: 4px 5px 10px;
+  gap: 5px;
+}
+#filters button {
+  font-size: 14px;
+  padding: 6px 13px;
+  min-height: 36px;
+  color: var(--sub);
+}
+#filters [aria-pressed="true"] {
+  background: var(--text);
+  color: white;
+  font-weight: 600;
+}
+#filters button:hover:not([disabled]):not([aria-pressed="true"]) {
+  background: var(--pale);
+}
+#filters button[disabled] {
+  color: #67758a;
+}
+.entry {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  gap: 11px;
+  text-align: left;
+  width: 100%;
+  padding: 10px 13px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+}
+.entry + .entry {
+  margin-top: 2px;
+}
+.entry[aria-pressed="true"] {
+  background: var(--pale);
+  border-color: #b5caf9;
+}
+.query {
+  font-weight: 600;
+  font-size: 15px;
+}
+.entry code,
+.caption {
+  color: var(--sub);
+  font-size: 13px;
+}
+.entry code {
+  display: block;
+  margin-top: 2px;
+}
+.entry em {
+  font-style: normal;
+  font-size: 12px;
+  white-space: nowrap;
+  color: #7a4900;
+  background: #fff0d1;
+  border-radius: 5px;
+  padding: 2px 7px;
+}
+.marker {
+  border-radius: 50%;
+  height: 22px;
+  width: 22px;
+  justify-content: center;
+  line-height: 1;
+  font-size: 15px;
+  font-weight: 700;
+}
+.pass {
+  color: var(--green);
+  background: #e4f5ed;
+}
+.fail {
+  color: var(--red);
+  background: #ffece7;
+}
+.skipped {
+  color: #74500d;
+  background: #fff1d4;
+}
+#detail {
+  padding: 23px 24px;
+  scroll-margin: 12px;
+}
+#detail h3 {
+  margin-top: 6px;
+  margin-bottom: 3px;
+}
+.status {
+  border-radius: 8px;
+  font-size: 14px;
+  padding: 4px 10px;
+  white-space: nowrap;
+  font-weight: 600;
+}
+#detail .label {
+  font-size: 13px;
+}
+#detail .caption {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+.trace {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  color: var(--sub);
+  margin: 17px 0 4px;
+  font-size: 13px;
+}
+.trace div {
+  border-radius: 8px;
+  background: #f4f7fb;
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+}
+.trace b,
+.trace code {
+  color: var(--text);
+  display: block;
+  font-weight: 600;
+  margin-top: 2px;
+}
+.trace div.active {
+  background: var(--pale);
+  box-shadow: inset 0 0 0 1px #c6d7fd;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 17px 0;
+  font-size: 14px;
+  table-layout: fixed;
+  text-align: left;
+}
+caption {
+  text-align: left;
+}
+th,
+td {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 6px;
+  overflow-wrap: anywhere;
+}
+thead th {
+  color: var(--sub);
+  background: #f3f6fb;
+  font-size: 13px;
+  font-weight: 600;
+}
+th:first-child {
+  width: 34%;
+  padding-left: 10px;
+}
+tbody th {
+  font-weight: 400;
+}
+td.diff {
+  background: #fff3db;
+  color: #7e4900;
+  font-weight: 700;
+}
+td.bad {
+  background: #ffede7;
+  color: var(--red);
+  font-weight: 700;
+}
+.why {
+  font-size: 15px;
+  line-height: 1.8;
+}
+.clicks {
+  margin-top: 10px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+details {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin-top: 10px;
+  font-size: 14px;
+}
+summary {
+  padding: 5px 0;
+  cursor: pointer;
+  color: var(--sub);
+  font-weight: 600;
+}
+pre,
+textarea {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  background: #f2f6fc;
+  padding: 12px 14px;
+  border-radius: 8px;
+  margin-top: 8px;
+}
+textarea {
+  width: 100%;
+}
+.note {
+  font-size: 13px;
+  margin-top: 14px;
+  color: var(--sub);
+  line-height: 1.8;
+}
+#kit {
+  margin: 40px 0 34px;
+}
+.offers {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 16px;
+}
+.offers > div {
+  padding: 25px;
+  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.offers p {
+  margin: 12px 0 19px;
+  color: var(--sub);
+  flex: 1 0 auto;
+}
+.offers h3 span {
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--blue);
+  margin-left: 6px;
+}
+.offers a {
+  padding-block: 10px;
+}
+footer {
+  border-top: 1px solid var(--line);
+  padding: 22px 0;
+  color: var(--sub);
+  font-size: 13px;
+}
+@media (max-width: 960px) {
+  .wrap {
+    width: calc(100% - 40px);
+  }
+  .outcome,
+  .gate,
+  #detail {
+    padding: 18px;
+  }
+  #scenarios span {
+    display: none;
+  }
+  .entry {
+    padding: 9px 6px;
+    gap: 7px;
+    grid-template-columns: 21px minmax(0, 1fr) auto;
+  }
+  .entry .query {
+    font-size: 14px;
+  }
+  .counts {
+    gap: 14px;
+  }
+  #filters button {
+    padding: 7px 9px;
+  }
+  .workbench {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr);
+  }
+}
+@media (max-width: 780px) {
+  .overview,
+  .workbench,
+  .offers {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  h1 {
+    font-size: 30px;
+  }
+  .intro {
+    padding: 24px 0 18px;
+  }
+  .brand span {
+    display: none;
+  }
+  #scenarios {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 7px;
+    margin-bottom: 12px;
+  }
+  #scenarios button {
+    grid-column: span 2;
+    min-height: 44px;
+    font-size: 14px;
+    padding: 8px 3px;
+  }
+  #scenarios button:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+  #transition {
+    margin: 9px 0 13px;
+  }
+  #transition b {
+    font-size: 38px;
+  }
+  .entry {
+    padding: 9px 12px;
+  }
+  .entry .query {
+    font-size: 15px;
+  }
+  .toolbar {
+    margin: 20px 0 10px;
+  }
+  #filters button {
+    min-height: 40px;
+  }
+  #detail .link,
+  #download {
+    min-height: 42px;
+  }
+  .counts {
+    gap: 22px;
+    margin-top: 12px;
+    padding-top: 9px;
+  }
+  #kit {
+    margin: 30px 0 24px;
+  }
+  .offers > div {
+    padding: 18px;
+  }
+}
+@media (max-width: 520px) {
+  .wrap {
+    width: calc(100% - 28px);
+  }
+  .top {
+    min-height: 62px;
+    gap: 5px;
+  }
+  .brand {
+    gap: 7px;
+  }
+  .brand strong {
+    font-size: 17px;
+  }
+  .brand svg {
+    width: 28px;
+    height: 28px;
+  }
+  .top .actions {
+    gap: 9px;
+    font-size: 13px;
+  }
+  .top .button {
+    padding: 8px 10px;
+    min-height: 38px;
+  }
+  .intro p,
+  .outcome p,
+  .gate p,
+  .why {
+    font-size: 14px;
+  }
+  .intro .kicker {
+    font-size: 12px;
+  }
+  .intro h1 {
+    font-size: 27px;
+    letter-spacing: -0.8px;
+  }
+  .intro h1 span {
+    display: block;
+  }
+  h2 {
+    font-size: 21px;
+  }
+  #item {
+    font-size: 13px;
+  }
+  .tag {
+    font-size: 13px;
+  }
+  .outcome,
+  .gate,
+  #detail {
+    padding: 15px;
+  }
+  .cases {
+    padding: 7px;
+  }
+  .entry {
+    padding: 9px 7px;
+  }
+  .entry .query {
+    font-size: 14px;
+  }
+  .entry em {
+    font-size: 12px;
+  }
+  .verdict strong {
+    font-size: 22px;
+  }
+  .counts {
+    font-size: 13px;
+    gap: 14px;
+  }
+  .counts b {
+    font-size: 17px;
+  }
+  #filters {
+    gap: 2px;
+    padding: 2px 0 8px;
+    justify-content: space-around;
+  }
+  #filters button {
+    padding: 7px 9px;
+    font-size: 13px;
+  }
+  .toolbar .link {
+    gap: 4px;
+    font-size: 13px;
+  }
+  .trace {
+    gap: 5px;
+  }
+  .trace div {
+    padding: 7px 8px;
+  }
+  th,
+  td {
+    padding: 7px 3px;
+    font-size: 13px;
+  }
+  th:first-child {
+    padding-left: 4px;
+    width: 31%;
+  }
+  .clicks {
+    gap: 1px 12px;
+  }
+  #kit h3 {
+    font-size: 17px;
+  }
+  .offers .actions {
+    gap: 13px;
+  }
+}
+@media (max-width: 380px) {
+  .top .ghost {
+    display: none;
+  }
+  #small-save {
+    display: inline;
+  }
+  footer.wrap {
+    flex-wrap: wrap;
+  }
+  footer.wrap span {
+    flex-basis: 100%;
+  }
+  #transition b {
+    font-size: 33px;
+  }
+  .counts {
+    gap: 10px;
+  }
+  .outcome,
+  .gate,
+  #detail {
+    padding: 13px;
+  }
+  .tag {
+    padding: 3px 6px;
+  }
+  .entry em {
+    padding: 1px 4px;
+  }
+  .entry .query {
+    font-size: 13px;
+  }
+  #download span {
+    display: none;
+  }
+  #filters button {
+    padding: 6px;
+  }
+}
+@media (forced-colors: active) {
+  button[aria-pressed="true"],
+  .trace div.active {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+  button:focus-visible {
+    outline-offset: 1px;
+  }
+}
+@media print {
+  :root {
+    background: white;
+  }
+  header,
+  #kit,
+  footer,
+  .clicks,
+  details,
+  #download,
+  #filters,
+  #fallback,
+  nav button[aria-pressed="false"],
+  #modes button[aria-pressed="false"],
+  .intro p,
+  .kicker {
+    display: none !important;
+  }
+  .wrap {
+    width: 100%;
+  }
+  .intro {
+    padding: 0 0 12px;
+  }
+  .gate,
+  .gate p,
+  .gate-label,
+  .counts,
+  .counts b,
+  #exit,
+  #modes,
+  #verdict {
+    background: white;
+    color: #16263e;
+  }
+  .overview,
+  .workbench {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+  #scenarios {
+    display: block;
+  }
+  .outcome,
+  .gate,
+  #detail {
+    padding: 12px;
+  }
+  #detail,
+  table,
+  .entry,
+  .overview {
+    break-inside: avoid;
+  }
+  .entry {
+    padding: 5px;
+  }
+}
+</style>
+</head>
+<body>
+  <a href="#story" class="skip">跳到查询样例</a>
+  <header>
+    <div class="wrap top">
+      <div class="brand">
+        <svg width="34" height="34" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+          <rect width="34" height="34" rx="9" fill="#214fd4"/>
+          <path d="M8 11h6a4 4 0 0 1 4 4v5a4 4 0 0 0 4 4h3M16 12l4-4" stroke="white" stroke-width="2.6" stroke-linecap="round"/>
+          <circle cx="8" cy="11" r="3" fill="white"/><circle cx="25" cy="24" r="3" fill="white"/>
+          <path d="m20 11 2.5 2.5L28 8" stroke="#95ffd8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <strong>Route Check</strong><span>联调演示</span>
+      </div>
+      <div class="actions">
+        <a class="ghost" id="offline" href="https://github.com/wlgljh/route-canvas/raw/refs/heads/main/docs/index.html" download="route-check-demo.html">保存离线版</a>
+        <a class="button" href="#kit">联调包 · ¥99</a>
+      </div>
+    </div>
+  </header>
+  <main class="wrap" id="story" tabindex="-1">
+    <div class="intro">
+      <p class="kicker">SQLite &nbsp; / &nbsp; 双仓库存</p>
+      <h1>一次库存更新，<span>影响了哪些查询？</span></h1>
+      <p>选一次改动，看哪些查询受影响。五组结果来自真实运行的虚构样例，数据已内置。</p>
+    </div>
+    <noscript>请启用 JavaScript 切换场景，或阅读<a href="https://github.com/wlgljh/route-canvas/blob/main/docs/route-check.md">静态报告说明</a>。</noscript>
+    <div id="demo" hidden>
+      <nav id="scenarios" aria-label="切换库存快照"></nav>
+      <section class="overview" aria-label="快照和运行结果">
+        <div class="outcome">
+          <div class="pair"><span id="item"></span><span class="tag" id="delta"></span></div>
+          <div id="transition" class="pair">
+            <div><div class="label">改动前</div><b id="was"></b></div>
+            <svg aria-hidden="true" width="54" height="24" viewBox="0 0 54 24"><path d="M2 12h49m-9-9 9 9-9 9" fill="none" stroke="#92a5c9" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <div><div class="label">当前</div><b id="now"></b></div>
+          </div>
+          <p id="story-text"></p>
+        </div>
+        <div class="gate">
+          <div class="pair">
+            <span class="gate-label">检查规则</span>
+            <div id="modes" role="group" aria-label="检查规则">
+              <button type="button" data-mode="normal">常规</button>
+              <button type="button" data-mode="strict">严格</button>
+            </div>
+          </div>
+          <div class="verdict"><span id="signal" aria-hidden="true"></span><strong id="verdict"></strong><code id="exit"></code></div>
+          <p id="reason"></p>
+          <div class="counts" id="counts"></div>
+        </div>
+      </section>
+      <p id="notice" role="status" aria-atomic="true" class="sr"></p>
+      <div class="toolbar pair">
+        <h2 id="checks" tabindex="-1">逐项核对</h2>
+        <button type="button" id="download" class="link"><svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></svg>下载这组报告 <span>JSON</span></button>
+      </div>
+      <div class="workbench">
+        <section class="cases" aria-label="查询列表">
+          <div id="filters" role="group" aria-label="筛选查询"></div>
+          <div id="rows"></div>
+        </section>
+        <section aria-labelledby="detail-title" id="detail" tabindex="-1"></section>
+      </div>
+      <p class="note">“拦截”指命令行会返回退出码 1。工具只读，如何处理由调用方决定。下载文件含七项状态、断言和变化字段，页面另附虚构样例值。切换规则只影响退出码。</p>
+      <div id="fallback" hidden><p>若浏览器未保存文件，可复制下方的完整报告。</p><textarea id="copy" aria-label="当前完整 JSON 报告" readonly rows="8"></textarea></div>
+    </div>
+    <section id="kit" tabindex="-1" aria-labelledby="kit-title">
+      <h2 id="kit-title">要用自己的 SQLite 快照？</h2>
+      <div class="offers">
+        <div>
+          <h3>Route Canvas <span>免费</span></h3>
+          <p>先做一条 GET 查询。在 Windows 上以只读方式打开副本，选列、试参数，再导出独立的 Python 文件。</p>
+          <a href="https://github.com/wlgljh/route-canvas#先试一个两仓查询">下载工作台，试跑一个查询 ↗</a>
+        </div>
+        <div>
+          <h3>Route Check 1.0 <span>¥99 / 整包</span></h3>
+          <p>串起多条查询，对照前后快照。含 Python 3.10+ 源码、示例、测试和中文手册，一次交付。仅限自有项目使用，不含定制。</p>
+          <div class="actions">
+            <a class="button" href="https://github.com/wlgljh/route-canvas/issues/new?template=kit.yml">确认是否适用 ↗</a>
+            <a href="https://github.com/wlgljh/route-canvas/blob/main/docs/route-check.md">范围和限制</a>
+          </div>
+        </div>
+      </div>
+      <p class="note">以上链接前往 GitHub。需求表公开，提交不产生订单。请只用虚构例子，勿填联系方式、凭证、付款资料或真实数据。</p>
+    </section>
+  </main>
+  <footer class="wrap pair"><span>Route Check &nbsp; / &nbsp; 双仓样例</span><a id="small-save" href="#offline" download="route-check-demo.html">保存离线版</a><a href="https://github.com/wlgljh/route-canvas/tree/main/lab">演示源码 ↗</a></footer>
+  <script id="snapshots" type="application/json">{"short":{"report":{"format":"route-check/report-1","compared":true,"checks":7,"failed":1,"changed":2,"results":[{"id":"shanghai","title":"查上海仓代号","route":"depots","path":"/depots","method":"Depot.lookup","expected":200,"status":200,"previous":200,"passed":true,"errors":[],"upstream":[],"changes":[]},{"id":"relay","title":"沿用上一步仓库查询库存","route":"stock","path":"/stock","method":"PartStock.find_stock","expected":200,"status":200,"previous":200,"passed":false,"errors":["值不符 /available"],"upstream":["shanghai"],"changes":["assertions","available"]},{"id":"south","title":"深圳仓对照","route":"stock","path":"/stock","method":"PartStock.find_stock","expected":200,"status":200,"previous":200,"passed":true,"errors":[],"upstream":[],"changes":[]},{"id":"duplicate","title":"同一零件跨仓冲突","route":"onlySku","path":"/stock-one","method":"StockItem.by_sku","expected":409,"status":409,"previous":409,"passed":true,"errors":[],"upstream":[],"changes":[]},{"id":"list","title":"列表保留两个仓库","route":"search","path":"/stock-list","method":"StockList.by_sku","expected":200,"status":200,"previous":200,"passed":true,"errors":[],"upstream":[],"changes":["items"]},{"id":"zeros","title":"保留零件号前导零","route":"stock","path":"/stock","method":"PartStock.find_stock","expected":200,"status":200,"previous":200,"passed":true,"errors":[],"upstream":[],"changes":[]},{"id":"miss","title":"错误零件号应为空","route":"stock","path":"/stock","method":"PartStock.find_stock","expected":404,"status":404,"previous":404,"passed":true,"errors":[],"upstream":[],"changes":[]}]},"sample":{"shanghai":{"code":"SHA","enabled":1},"relay":{"name":"微型继电器","available":116,"reserved":24},"south":{"name":"微型继电器","available":42,"reserved":0},"list":{"items":[{"site":"SHA","name":"微型继电器","available":116,"reserved":24},{"site":"SZX","name":"微型继电器","available":42,"reserved":0}],"hasMore":false},"zeros":{"name":"散热片","available":19,"reserved":2}},"normal":1,"strict":1},"hold":{"report":{"format":"route-check/report-1","compared":true,"checks":7,"failed":0,"changed":2,"results":[{"id":"shanghai","title":"查上海仓代号","route":"depots","path":"/depots","method":"Depot.lookup","expected":200,"status":200,"previous":200,"passed":true,"errors":[],"upstream":[],"changes":[]},{"id":"relay","title":"沿用上一步仓库查询库存","route":"stock","path":"/stock","method":"PartStock.find_stock","expected":200,"status":200,"previous":200,"passed":true,"errors":[],"upstream":["shanghai"],"changes":["reserved"]},{"id":"south","title":"深圳仓对照","route":"stock","path":"/stock","method":"PartStock.find_stock","expected":200,"status":200,"previous":200,"passed":true,"errors":[],"upstream":[],"changes":[]},{"id":"duplicate","title":"同一零件跨仓冲突","route":"onlySku","path":"/stock-one","method":"StockItem.by_sku","expected":409,"status":409,"previous":409,"passed":true,"errors":[],"upstream":[],"changes":[]},{"id":"list","title":"列表保留两个仓库","route":"search","path":"/stock-list","method":"StockList.by_sku","expected":200,"status":200,"previous":200,"passed":true,"errors":[],"upstream":[],"changes":["items"]},{"id":"zeros","title":"保留零件号前导零","route":"stock","path":"/stock","method":"PartStock.find_stock","expected":200,"status":200,"previous":200,"passed":true,"errors":[],"upstream":[],"changes":[]},{"id":"miss","title":"错误零件号应为空","route":"stock","path":"/stock","method":"PartStock.find_stock","expected":404,"status":404,"previous":404,"passed":true,"errors":[],"upstream":[],"changes":[]}]},"sample":{"shanghai":{"code":"SHA","enabled":1},"relay":{"name":"微型继电器","available":128,"reserved":27},"south":{"name":"微型继电器","available":42,"reserved":0},"list":{"items":[{"site":"SHA","name":"微型继电器","available":128,"reserved":27},{"site":"SZX","name":"微型继电器","available":42,"reserved":0}],"hasMore":false},"zeros":{"name":"散热片","available":19,"reserved":2}},"normal":0,"strict":1},"missing":{"report":{"format":"route-check/report-1","compared":true,"checks":7,"failed":2,"changed":2,"results":[{"id":"shanghai","title":"查上海仓代号","route":"depots","path":"/depots","method":"Depot.lookup","expected":200,"status":404,"previous":200,"passed":false,"errors":["状态不符"],"upstream":[],"changes":["assertions","status"]},{"id":"relay","title":"沿用上一步仓库查询库存","route":"stock","path":"/stock","method":"PartStock.find_stock","expected":200,"status":null,"previous":200,"passed":false,"errors":["上游断言未通过，跳过依赖查询。"],"upstream":["shanghai"],"changes":["assertions","status"]},{"id":"south","title":"深圳仓对照","route":"stock","path":"/stock","method":"PartStock.find_stock","expected":200,"status":200,"previous":200,"passed":true,"errors":[],"upstream":[],"changes":[]},{"id":"duplicate","title":"同一零件跨仓冲突","route":"onlySku","path":"/stock-one","method":"StockItem.by_sku","expected":409,"status":409,"previous":409,"passed":true,"errors":[],"upstream":[],"changes":[]},{"id":"list","title":"列表保留两个仓库","route":"search","path":"/stock-list","method":"StockList.by_sku","expected":200,"status":200,"previous":200,"passed":true,"errors":[],"upstream":[],"changes":[]},{"id":"zeros","title":"保留零件号前导零","route":"stock","path":"/stock","method":"PartStock.find_stock","expected":200,"status":200,"previous":200,"passed":true,"errors":[],"upstream":[],"changes":[]},{"id":"miss","title":"错误零件号应为空","route":"stock","path":"/stock","method":"PartStock.find_stock","expected":404,"status":404,"previous":404,"passed":true,"errors":[],"upstream":[],"changes":[]}]},"sample":{"south":{"name":"微型继电器","available":42,"reserved":0},"list":{"items":[{"site":"SHA","name":"微型继电器","available":128,"reserved":24},{"site":"SZX","name":"微型继电器","available":42,"reserved":0}],"hasMore":false},"zeros":{"name":"散热片","available":19,"reserved":2}},"normal":1,"strict":1},"code":{"report":{"format":"route-check/report-1","compared":true,"checks":7,"failed":2,"changed":2,"results":[{"id":"shanghai","title":"查上海仓代号","route":"depots","path":"/depots","method":"Depot.lookup","expected":200,"status":200,"previous":200,"passed":true,"errors":[],"upstream":[],"changes":[]},{"id":"relay","title":"沿用上一步仓库查询库存","route":"stock","path":"/stock","method":"PartStock.find_stock","expected":200,"status":200,"previous":200,"passed":true,"errors":[],"upstream":["shanghai"],"changes":[]},{"id":"south","title":"深圳仓对照","route":"stock","path":"/stock","method":"PartStock.find_stock","expected":200,"status":200,"previous":200,"passed":true,"errors":[],"upstream":[],"changes":[]},{"id":"duplicate","title":"同一零件跨仓冲突","route":"onlySku","path":"/stock-one","method":"StockItem.by_sku","expected":409,"status":409,"previous":409,"passed":true,"errors":[],"upstream":[],"changes":[]},{"id":"list","title":"列表保留两个仓库","route":"search","path":"/stock-list","method":"StockList.by_sku","expected":200,"status":200,"previous":200,"passed":true,"errors":[],"upstream":[],"changes":[]},{"id":"zeros","title":"保留零件号前导零","route":"stock","path":"/stock","method":"PartStock.find_stock","expected":200,"status":404,"previous":200,"passed":false,"errors":["状态不符"],"upstream":[],"changes":["assertions","status"]},{"id":"miss","title":"错误零件号应为空","route":"stock","path":"/stock","method":"PartStock.find_stock","expected":404,"status":200,"previous":404,"passed":false,"errors":["状态不符"],"upstream":[],"changes":["assertions","status"]}]},"sample":{"shanghai":{"code":"SHA","enabled":1},"relay":{"name":"微型继电器","available":128,"reserved":24},"south":{"name":"微型继电器","available":42,"reserved":0},"list":{"items":[{"site":"SHA","name":"微型继电器","available":128,"reserved":24},{"site":"SZX","name":"微型继电器","available":42,"reserved":0}],"hasMore":false},"miss":{"name":"散热片","available":19,"reserved":2}},"normal":1,"strict":1},"same":{"report":{"format":"route-check/report-1","compared":true,"checks":7,"failed":0,"changed":0,"results":[{"id":"shanghai","title":"查上海仓代号","route":"depots","path":"/depots","method":"Depot.lookup","expected":200,"status":200,"previous":200,"passed":true,"errors":[],"upstream":[],"changes":[]},{"id":"relay","title":"沿用上一步仓库查询库存","route":"stock","path":"/stock","method":"PartStock.find_stock","expected":200,"status":200,"previous":200,"passed":true,"errors":[],"upstream":["shanghai"],"changes":[]},{"id":"south","title":"深圳仓对照","route":"stock","path":"/stock","method":"PartStock.find_stock","expected":200,"status":200,"previous":200,"passed":true,"errors":[],"upstream":[],"changes":[]},{"id":"duplicate","title":"同一零件跨仓冲突","route":"onlySku","path":"/stock-one","method":"StockItem.by_sku","expected":409,"status":409,"previous":409,"passed":true,"errors":[],"upstream":[],"changes":[]},{"id":"list","title":"列表保留两个仓库","route":"search","path":"/stock-list","method":"StockList.by_sku","expected":200,"status":200,"previous":200,"passed":true,"errors":[],"upstream":[],"changes":[]},{"id":"zeros","title":"保留零件号前导零","route":"stock","path":"/stock","method":"PartStock.find_stock","expected":200,"status":200,"previous":200,"passed":true,"errors":[],"upstream":[],"changes":[]},{"id":"miss","title":"错误零件号应为空","route":"stock","path":"/stock","method":"PartStock.find_stock","expected":404,"status":404,"previous":404,"passed":true,"errors":[],"upstream":[],"changes":[]}]},"sample":{"shanghai":{"code":"SHA","enabled":1},"relay":{"name":"微型继电器","available":128,"reserved":24},"south":{"name":"微型继电器","available":42,"reserved":0},"list":{"items":[{"site":"SHA","name":"微型继电器","available":128,"reserved":24},{"site":"SZX","name":"微型继电器","available":42,"reserved":0}],"hasMore":false},"zeros":{"name":"散热片","available":19,"reserved":2}},"normal":0,"strict":0}}</script>
+  <script>(() => {
+  "use strict";
+  const get = (id) => document.getElementById(id);
+  const q = JSON.parse(get("snapshots").textContent);
+  const whole = "<!doctype html>\n" + document.documentElement.outerHTML;
+  const demo = {
+    short: [
+      "库存少 12 件",
+      "B-204 · 上海仓可用量",
+      "128",
+      "116",
+      "−12 件",
+      "上海仓少了 12 件，深圳仓还是 42 件。单仓查询没达到预期，双仓列表的行数仍然正确。",
+      "relay",
+    ],
+    hold: [
+      "预留多 3 件",
+      "B-204 · 上海仓预留量",
+      "24",
+      "27",
+      "+3 件",
+      "可用量仍为 128 件。预留量没有设固定值，因此查询和列表都通过了，但报告仍能找出两处变化。",
+      "relay",
+    ],
+    missing: [
+      "仓库改名",
+      "仓库资料 · 城市字段",
+      "上海",
+      "浦东",
+      "改名",
+      "按“上海”查不到仓库代号，依赖它的库存查询被跳过。库存记录还在，可以从双仓列表核对。",
+      "shanghai",
+    ],
+    code: [
+      "007 变成 7",
+      "散热片 · 零件号",
+      "007",
+      "7",
+      "少两个零",
+      "零件号是文本。去掉前导零，原本能查到的编号落空，原本应当查不到的编号反而命中。",
+      "zeros",
+    ],
+    same: [
+      "没有改动",
+      "B-204 · 上海仓可用量",
+      "128",
+      "128",
+      "无变化",
+      "用同一份数据做对照，七项结果都符合预期。试着点开 409 和 404，它们也是需要验证的结果。",
+      "duplicate",
+    ],
+  };
+  const titles = {
+    shanghai: "查询上海仓代号",
+    relay: "按代号查上海库存",
+    south: "核对深圳库存",
+    duplicate: "跨仓查单条记录",
+    list: "查看双仓列表",
+    zeros: "查询编号 007",
+    miss: "查询编号 7",
+  };
+  const filterLabels = { all: "全部", changed: "有变化", failed: "未通过" };
+  const states = ["通过", "未通过", "已跳过"];
+  const pick = () => q[story];
+  const report = () => pick().report;
+  const matches = (r, f) => f === "all" || (f === "changed" ? r.changes.length > 0 : !r.passed);
+  const state = (r) => (r.status === null ? 2 : r.passed ? 0 : 1);
+  const subset = () => report().results.filter((r) => matches(r, filter));
+  const statusClass = (r) => ["pass", "fail", "skipped"][state(r)];
+  const mobile = () => window.matchMedia?.("(max-width: 780px)").matches;
+  let story = "short",
+    mode = "normal",
+    filter = "all",
+    selected = "relay";
+  const group = (id, choices, data, handler) => {
+    Object.entries(choices).forEach(([key, label], i) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset[data] = key;
+      if (id === "scenarios") {
+        const serial = document.createElement("span");
+        serial.setAttribute("aria-hidden", "true");
+        serial.textContent = String(i + 1).padStart(2, "0");
+        button.append(serial);
+      }
+      button.append(label);
+      button.addEventListener("click", () => handler(key));
+      get(id).append(button);
+    });
+  };
+  function mark(parent, data, key) {
+    for (const b of get(parent).querySelectorAll("button")) {
+      b.setAttribute("aria-pressed", String(b.dataset[data] === key));
+    }
+  }
+  function showStory(key) {
+    story = key;
+    filter = "all";
+    selected = demo[key][6];
+    const [, item, was, now, delta, text] = demo[key];
+    get("item").textContent = item;
+    get("was").textContent = was;
+    get("now").textContent = now;
+    get("delta").textContent = delta;
+    get("story-text").textContent = text;
+    mark("scenarios", "story", story);
+    get("fallback").hidden = true;
+    get("copy").value = "";
+    showGate();
+    showCases();
+  }
+  function showGate() {
+    const { checks, failed, changed, results } = report();
+    const skipped = results.filter((r) => r.status === null).length;
+    const exit = pick()[mode];
+    mark("modes", "mode", mode);
+    get("signal").className = exit ? "" : "good";
+    get("signal").textContent = exit ? "!" : "✓";
+    get("verdict").textContent = exit ? "拦截更新" : "允许通过";
+    get("exit").textContent = "exit " + exit;
+    const why =
+      mode === "strict"
+        ? changed
+          ? "严格模式会拦截任何变化，即使所有断言都通过。"
+          : "严格模式下，断言全部通过，返回值也没有变化。"
+        : failed
+          ? skipped
+            ? "仓库断言失败，依赖查询跳过。两项都计入未通过。"
+            : "常规模式检查断言。有结果不符合预期，需先核对。"
+          : changed
+            ? "断言全部通过。切到严格模式，看看只改预留量的影响。"
+            : "所有断言都通过。常规模式允许断言以外的值变动。";
+    get("reason").textContent = why;
+    get("counts").innerHTML =
+      "<span><b>" +
+      checks +
+      "</b>项查询</span><span><b>" +
+      failed +
+      "</b>未通过</span><span><b>" +
+      changed +
+      "</b>有变化</span>";
+    get("notice").textContent = [
+      demo[story][0],
+      mode === "strict" ? "严格模式" : "常规模式",
+      get("verdict").textContent,
+      failed + " 项未通过",
+      changed + " 项有变化",
+      why,
+    ].join("。");
+  }
+  function chooseCase(id, jump = false) {
+    selected = id;
+    if (!subset().some((r) => r.id === id)) filter = "all";
+    showCases();
+    if (jump || mobile()) {
+      get("detail").focus({ preventScroll: true });
+      get("detail").scrollIntoView?.({ block: "start" });
+    } else get("rows").querySelector("[aria-pressed=true]").focus({ preventScroll: true });
+    get("notice").textContent =
+      "已打开" + titles[id] + "。" + get("detail").querySelector(".why").textContent;
+  }
+  function showCases() {
+    const cases = subset();
+    for (const b of get("filters").querySelectorAll("button")) {
+      const key = b.dataset.filter;
+      const n = report().results.filter((r) => matches(r, key)).length;
+      b.textContent = filterLabels[key] + " " + n;
+      b.disabled = !n;
+    }
+    mark("filters", "filter", filter);
+    if (!cases.some((r) => r.id === selected)) selected = cases[0].id;
+    const rows = get("rows");
+    rows.replaceChildren();
+    for (const r of cases) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "entry";
+      button.dataset.case = r.id;
+      button.setAttribute("aria-pressed", String(r.id === selected));
+      button.setAttribute("aria-controls", "detail");
+      button.innerHTML =
+        '<span class="marker ' +
+        statusClass(r) +
+        '" aria-hidden="true">' +
+        ["✓", "×", "–"][state(r)] +
+        "</span>" +
+        '<span><span class="query">' +
+        titles[r.id] +
+        "</span><code>GET " +
+        r.path +
+        " · " +
+        (r.status ?? "未执行") +
+        "</code></span>" +
+        '<span class="sr">' +
+        states[state(r)] +
+        "</span>" +
+        (r.changes.length ? "<em>有变化</em>" : "");
+      button.addEventListener("click", () => chooseCase(r.id));
+      rows.append(button);
+    }
+    details(cases.find((r) => r.id === selected));
+  }
+  function fields(r) {
+    const id = r.id;
+    const old = q.same.sample[id],
+      curr = pick().sample[id];
+    const rows = [["HTTP 状态", r.expected, r.previous, r.status ?? "跳过"]];
+    const field = (title, key, expect) => rows.push([title, expect, old?.[key], curr?.[key]]);
+    if (id === "shanghai") {
+      field("仓库代号", "code", "SHA");
+      field("启用标记", "enabled", 1);
+    }
+    if (["relay", "south", "zeros", "miss"].includes(id) && (old || curr)) {
+      field("零件名", "name", id === "relay" ? "微型继电器" : undefined);
+      field("可用量", "available", { relay: 128, south: 42, zeros: 19 }[id]);
+      field("预留量", "reserved");
+    }
+    if (id === "list") {
+      rows.push(["列表行数", 2, old.items.length, curr.items.length]);
+      field("还有下一页", "hasMore", false);
+      for (const [site, label] of [
+        ["SHA", "上海"],
+        ["SZX", "深圳"],
+      ]) {
+        const before = old.items.find((v) => v.site === site),
+          after = curr.items.find((v) => v.site === site);
+        rows.push(
+          [label + "可用", undefined, before.available, after.available],
+          [label + "预留", undefined, before.reserved, after.reserved],
+        );
+      }
+    }
+    return rows;
+  }
+  function explanation(id) {
+    switch (id) {
+      case "shanghai":
+        return story === "missing"
+          ? "原条件是城市等于“上海”。改成“浦东”后，没有记录满足该条件。仓库代号取不到，下一项也就没有执行。"
+          : "按城市查到代号 SHA，启用标记为 1。下一项库存查询会把这个代号用作仓库参数。";
+      case "relay":
+        return (
+          {
+            missing:
+              "没有从上一步取得仓库代号，所以本项没有发出查询。这里没有可用量，不能据此认定库存是 0。",
+            short:
+              "HTTP 状态仍是 200，但 /available 为 116，低于约定的 128。先确认这 12 件的变动是否符合业务预期，再决定是否更新断言。",
+            hold: "预留量从 24 变为 27。这条用例只约束状态、零件名和可用量。常规模式允许通过，严格模式还会检查预留量变化。",
+          }[story] || "使用上一步返回的 SHA 查询 B-204。零件名和可用量都符合约定，预留量也和先前一致。"
+        );
+      case "south":
+        return "深圳仓直接用 SZX 查 B-204，预期可用量为 42。它不依赖上海仓的查询结果，上海仓改名也不影响这里。";
+      case "duplicate":
+        return "只给 B-204，不指定仓库，会同时命中上海和深圳两条记录。单条查询应当返回 409，防止误取其中一条。";
+      case "list":
+        return ["short", "hold"].includes(story)
+          ? "仍有两条记录且没有下一页，所以列表断言通过。上海仓的一个字段变了，报告把这次变化记在 items 下。"
+          : "查询按 B-204 列出全部仓库。预期两条记录且无下一页。这里直接读取库存表，不依赖城市名称。";
+      case "zeros":
+        return story === "code"
+          ? "原本的 007 被写成 7，用旧编号查询就会得到 404。检查导入时是否把文本列转成了数字。"
+          : "007 是文本标识。保留前导零，就能查到 19 件散热片。另一条用例专门验证 7 不会匹配它。";
+      case "miss":
+        return story === "code"
+          ? "编号 7 本应查不到。现在它命中了 19 件散热片，说明原编号 007 的记录已经改名。"
+          : "这是一次故意发出的无匹配查询。编号 7 与 007 不相同，按约定返回 404 就算通过。";
+    }
+  }
+  function related(id) {
+    if (id === "relay" && story === "missing") return "shanghai";
+    return {
+      shanghai: "relay",
+      relay: "list",
+      list: "relay",
+      south: "list",
+      duplicate: "list",
+      zeros: "miss",
+      miss: "zeros",
+    }[id];
+  }
+  function trace(id) {
+    if (!["shanghai", "relay"].includes(id)) return "";
+    const has = Boolean(pick().sample.shanghai);
+    return (
+      '<div class="trace" aria-label="仓库与库存查询关系"><div class="' +
+      (id === "shanghai" ? "active" : "") +
+      '">按城市查仓库<code>' +
+      (has ? "code = SHA" : "无代号 · 404") +
+      '</code></div><span aria-hidden="true">→</span><div class="' +
+      (id === "relay" ? "active" : "") +
+      '">按仓库查库存<code>' +
+      (has ? "site = SHA" : "已跳过") +
+      "</code></div></div>"
+    );
+  }
+  function details(r) {
+    const fmt = (x) => (x === undefined ? "—" : typeof x === "boolean" ? (x ? "是" : "否") : String(x));
+    const row = ([label, want, old, now]) => {
+      const change =
+        want !== undefined && now !== want && now !== undefined
+          ? "bad"
+          : old !== now && now !== undefined
+            ? "diff"
+            : "";
+      return (
+        '<tr><th scope="row">' +
+        label +
+        "</th><td>" +
+        fmt(want) +
+        "</td><td>" +
+        fmt(old) +
+        '</td><td class="' +
+        change +
+        '">' +
+        fmt(now) +
+        "</td></tr>"
+      );
+    };
+    const id = r.id,
+      next = related(id);
+    const detail = get("detail");
+    detail.innerHTML =
+      '<div class="pair"><span class="label">查询 ' +
+      String(report().results.indexOf(r) + 1).padStart(2, "0") +
+      ' / 07</span><span class="status ' +
+      statusClass(r) +
+      '">' +
+      states[state(r)] +
+      "</span></div>" +
+      '<h3 id="detail-title">' +
+      titles[id] +
+      '</h3><p class="caption">GET ' +
+      r.path +
+      " · " +
+      r.method +
+      "</p>" +
+      trace(id) +
+      '<table><caption class="sr">' +
+      titles[id] +
+      '结果对照</caption><thead><tr><th scope="col">核对项</th><th scope="col">预期</th><th scope="col">原值</th><th scope="col">现值</th></tr></thead><tbody>' +
+      fields(r).map(row).join("") +
+      "</tbody></table>" +
+      '<p class="why">' +
+      explanation(id) +
+      '</p><p class="note">“—” 表示未设断言或未取得返回值。</p>' +
+      '<div class="clicks"><button class="link" id="related" type="button">另看' +
+      titles[next] +
+      ' →</button><button class="link" id="back" type="button">返回列表 ↑</button></div>' +
+      "<details><summary>查看本项 JSON 摘要</summary><pre></pre></details>";
+    detail.querySelector("pre").textContent = JSON.stringify(r, null, 2);
+    get("related").addEventListener("click", () => chooseCase(next, true));
+    get("back").addEventListener("click", () =>
+      get("rows").querySelector("[aria-pressed=true]").focus(),
+    );
+  }
+  function reportText() {
+    return (JSON.stringify(report(), null, 2) + "\n").replace(/\n/g, "\r\n");
+  }
+  get("download").addEventListener("click", () => {
+    const data = reportText();
+    try {
+      const url = URL.createObjectURL(new Blob([data], { type: "application/json;charset=utf-8" }));
+      const a = document.createElement("a");
+      a.download = "route-check-" + story + ".json";
+      a.href = url;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      get("notice").textContent = "已请求下载当前七项查询摘要。";
+    } catch {
+      get("copy").value = data;
+      get("fallback").hidden = false;
+      get("copy").select();
+    }
+  });
+  if (typeof URL.createObjectURL === "function") {
+    get("offline").href = URL.createObjectURL(new Blob([whole], { type: "text/html;charset=utf-8" }));
+  }
+  get("small-save").href = get("offline").href;
+  const fromHash = () => {
+    const [key, rules] = location.hash.slice(1).split("/");
+    if (Object.hasOwn(demo, key)) {
+      mode = rules === "strict" ? "strict" : "normal";
+      showStory(key);
+      return true;
+    }
+    return false;
+  };
+  function saveAnchor() {
+    try {
+      history.replaceState(null, "", "#" + story + (mode === "strict" ? "/strict" : ""));
+    } catch {}
+  }
+  group(
+    "scenarios",
+    Object.fromEntries(Object.entries(demo).map(([key, v]) => [key, v[0]])),
+    "story",
+    (key) => {
+      showStory(key);
+      saveAnchor();
+    },
+  );
+  group("filters", filterLabels, "filter", (key) => {
+    filter = key;
+    showCases();
+    get("notice").textContent =
+      filterLabels[key] + " " + subset().length + " 项。已打开" + titles[selected] + "。";
+  });
+  for (const b of get("modes").querySelectorAll("button")) {
+    b.addEventListener("click", () => {
+      mode = b.dataset.mode;
+      showGate();
+      saveAnchor();
+    });
+  }
+  window.addEventListener("hashchange", fromHash);
+  if (!fromHash()) showStory("short");
+  get("demo").hidden = false;
+})();
+</script>
+</body>
+</html>

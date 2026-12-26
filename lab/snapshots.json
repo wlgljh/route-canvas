@@ -1,0 +1,779 @@
+{
+  "short": {
+    "report": {
+      "format": "route-check/report-1",
+      "compared": true,
+      "checks": 7,
+      "failed": 1,
+      "changed": 2,
+      "results": [
+        {
+          "id": "shanghai",
+          "title": "查上海仓代号",
+          "route": "depots",
+          "path": "/depots",
+          "method": "Depot.lookup",
+          "expected": 200,
+          "status": 200,
+          "previous": 200,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        },
+        {
+          "id": "relay",
+          "title": "沿用上一步仓库查询库存",
+          "route": "stock",
+          "path": "/stock",
+          "method": "PartStock.find_stock",
+          "expected": 200,
+          "status": 200,
+          "previous": 200,
+          "passed": false,
+          "errors": [
+            "值不符 /available"
+          ],
+          "upstream": [
+            "shanghai"
+          ],
+          "changes": [
+            "assertions",
+            "available"
+          ]
+        },
+        {
+          "id": "south",
+          "title": "深圳仓对照",
+          "route": "stock",
+          "path": "/stock",
+          "method": "PartStock.find_stock",
+          "expected": 200,
+          "status": 200,
+          "previous": 200,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        },
+        {
+          "id": "duplicate",
+          "title": "同一零件跨仓冲突",
+          "route": "onlySku",
+          "path": "/stock-one",
+          "method": "StockItem.by_sku",
+          "expected": 409,
+          "status": 409,
+          "previous": 409,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        },
+        {
+          "id": "list",
+          "title": "列表保留两个仓库",
+          "route": "search",
+          "path": "/stock-list",
+          "method": "StockList.by_sku",
+          "expected": 200,
+          "status": 200,
+          "previous": 200,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": [
+            "items"
+          ]
+        },
+        {
+          "id": "zeros",
+          "title": "保留零件号前导零",
+          "route": "stock",
+          "path": "/stock",
+          "method": "PartStock.find_stock",
+          "expected": 200,
+          "status": 200,
+          "previous": 200,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        },
+        {
+          "id": "miss",
+          "title": "错误零件号应为空",
+          "route": "stock",
+          "path": "/stock",
+          "method": "PartStock.find_stock",
+          "expected": 404,
+          "status": 404,
+          "previous": 404,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        }
+      ]
+    },
+    "sample": {
+      "shanghai": {
+        "code": "SHA",
+        "enabled": 1
+      },
+      "relay": {
+        "name": "微型继电器",
+        "available": 116,
+        "reserved": 24
+      },
+      "south": {
+        "name": "微型继电器",
+        "available": 42,
+        "reserved": 0
+      },
+      "list": {
+        "items": [
+          {
+            "site": "SHA",
+            "name": "微型继电器",
+            "available": 116,
+            "reserved": 24
+          },
+          {
+            "site": "SZX",
+            "name": "微型继电器",
+            "available": 42,
+            "reserved": 0
+          }
+        ],
+        "hasMore": false
+      },
+      "zeros": {
+        "name": "散热片",
+        "available": 19,
+        "reserved": 2
+      }
+    },
+    "normal": 1,
+    "strict": 1
+  },
+  "hold": {
+    "report": {
+      "format": "route-check/report-1",
+      "compared": true,
+      "checks": 7,
+      "failed": 0,
+      "changed": 2,
+      "results": [
+        {
+          "id": "shanghai",
+          "title": "查上海仓代号",
+          "route": "depots",
+          "path": "/depots",
+          "method": "Depot.lookup",
+          "expected": 200,
+          "status": 200,
+          "previous": 200,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        },
+        {
+          "id": "relay",
+          "title": "沿用上一步仓库查询库存",
+          "route": "stock",
+          "path": "/stock",
+          "method": "PartStock.find_stock",
+          "expected": 200,
+          "status": 200,
+          "previous": 200,
+          "passed": true,
+          "errors": [],
+          "upstream": [
+            "shanghai"
+          ],
+          "changes": [
+            "reserved"
+          ]
+        },
+        {
+          "id": "south",
+          "title": "深圳仓对照",
+          "route": "stock",
+          "path": "/stock",
+          "method": "PartStock.find_stock",
+          "expected": 200,
+          "status": 200,
+          "previous": 200,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        },
+        {
+          "id": "duplicate",
+          "title": "同一零件跨仓冲突",
+          "route": "onlySku",
+          "path": "/stock-one",
+          "method": "StockItem.by_sku",
+          "expected": 409,
+          "status": 409,
+          "previous": 409,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        },
+        {
+          "id": "list",
+          "title": "列表保留两个仓库",
+          "route": "search",
+          "path": "/stock-list",
+          "method": "StockList.by_sku",
+          "expected": 200,
+          "status": 200,
+          "previous": 200,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": [
+            "items"
+          ]
+        },
+        {
+          "id": "zeros",
+          "title": "保留零件号前导零",
+          "route": "stock",
+          "path": "/stock",
+          "method": "PartStock.find_stock",
+          "expected": 200,
+          "status": 200,
+          "previous": 200,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        },
+        {
+          "id": "miss",
+          "title": "错误零件号应为空",
+          "route": "stock",
+          "path": "/stock",
+          "method": "PartStock.find_stock",
+          "expected": 404,
+          "status": 404,
+          "previous": 404,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        }
+      ]
+    },
+    "sample": {
+      "shanghai": {
+        "code": "SHA",
+        "enabled": 1
+      },
+      "relay": {
+        "name": "微型继电器",
+        "available": 128,
+        "reserved": 27
+      },
+      "south": {
+        "name": "微型继电器",
+        "available": 42,
+        "reserved": 0
+      },
+      "list": {
+        "items": [
+          {
+            "site": "SHA",
+            "name": "微型继电器",
+            "available": 128,
+            "reserved": 27
+          },
+          {
+            "site": "SZX",
+            "name": "微型继电器",
+            "available": 42,
+            "reserved": 0
+          }
+        ],
+        "hasMore": false
+      },
+      "zeros": {
+        "name": "散热片",
+        "available": 19,
+        "reserved": 2
+      }
+    },
+    "normal": 0,
+    "strict": 1
+  },
+  "missing": {
+    "report": {
+      "format": "route-check/report-1",
+      "compared": true,
+      "checks": 7,
+      "failed": 2,
+      "changed": 2,
+      "results": [
+        {
+          "id": "shanghai",
+          "title": "查上海仓代号",
+          "route": "depots",
+          "path": "/depots",
+          "method": "Depot.lookup",
+          "expected": 200,
+          "status": 404,
+          "previous": 200,
+          "passed": false,
+          "errors": [
+            "状态不符"
+          ],
+          "upstream": [],
+          "changes": [
+            "assertions",
+            "status"
+          ]
+        },
+        {
+          "id": "relay",
+          "title": "沿用上一步仓库查询库存",
+          "route": "stock",
+          "path": "/stock",
+          "method": "PartStock.find_stock",
+          "expected": 200,
+          "status": null,
+          "previous": 200,
+          "passed": false,
+          "errors": [
+            "上游断言未通过，跳过依赖查询。"
+          ],
+          "upstream": [
+            "shanghai"
+          ],
+          "changes": [
+            "assertions",
+            "status"
+          ]
+        },
+        {
+          "id": "south",
+          "title": "深圳仓对照",
+          "route": "stock",
+          "path": "/stock",
+          "method": "PartStock.find_stock",
+          "expected": 200,
+          "status": 200,
+          "previous": 200,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        },
+        {
+          "id": "duplicate",
+          "title": "同一零件跨仓冲突",
+          "route": "onlySku",
+          "path": "/stock-one",
+          "method": "StockItem.by_sku",
+          "expected": 409,
+          "status": 409,
+          "previous": 409,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        },
+        {
+          "id": "list",
+          "title": "列表保留两个仓库",
+          "route": "search",
+          "path": "/stock-list",
+          "method": "StockList.by_sku",
+          "expected": 200,
+          "status": 200,
+          "previous": 200,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        },
+        {
+          "id": "zeros",
+          "title": "保留零件号前导零",
+          "route": "stock",
+          "path": "/stock",
+          "method": "PartStock.find_stock",
+          "expected": 200,
+          "status": 200,
+          "previous": 200,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        },
+        {
+          "id": "miss",
+          "title": "错误零件号应为空",
+          "route": "stock",
+          "path": "/stock",
+          "method": "PartStock.find_stock",
+          "expected": 404,
+          "status": 404,
+          "previous": 404,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        }
+      ]
+    },
+    "sample": {
+      "south": {
+        "name": "微型继电器",
+        "available": 42,
+        "reserved": 0
+      },
+      "list": {
+        "items": [
+          {
+            "site": "SHA",
+            "name": "微型继电器",
+            "available": 128,
+            "reserved": 24
+          },
+          {
+            "site": "SZX",
+            "name": "微型继电器",
+            "available": 42,
+            "reserved": 0
+          }
+        ],
+        "hasMore": false
+      },
+      "zeros": {
+        "name": "散热片",
+        "available": 19,
+        "reserved": 2
+      }
+    },
+    "normal": 1,
+    "strict": 1
+  },
+  "code": {
+    "report": {
+      "format": "route-check/report-1",
+      "compared": true,
+      "checks": 7,
+      "failed": 2,
+      "changed": 2,
+      "results": [
+        {
+          "id": "shanghai",
+          "title": "查上海仓代号",
+          "route": "depots",
+          "path": "/depots",
+          "method": "Depot.lookup",
+          "expected": 200,
+          "status": 200,
+          "previous": 200,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        },
+        {
+          "id": "relay",
+          "title": "沿用上一步仓库查询库存",
+          "route": "stock",
+          "path": "/stock",
+          "method": "PartStock.find_stock",
+          "expected": 200,
+          "status": 200,
+          "previous": 200,
+          "passed": true,
+          "errors": [],
+          "upstream": [
+            "shanghai"
+          ],
+          "changes": []
+        },
+        {
+          "id": "south",
+          "title": "深圳仓对照",
+          "route": "stock",
+          "path": "/stock",
+          "method": "PartStock.find_stock",
+          "expected": 200,
+          "status": 200,
+          "previous": 200,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        },
+        {
+          "id": "duplicate",
+          "title": "同一零件跨仓冲突",
+          "route": "onlySku",
+          "path": "/stock-one",
+          "method": "StockItem.by_sku",
+          "expected": 409,
+          "status": 409,
+          "previous": 409,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        },
+        {
+          "id": "list",
+          "title": "列表保留两个仓库",
+          "route": "search",
+          "path": "/stock-list",
+          "method": "StockList.by_sku",
+          "expected": 200,
+          "status": 200,
+          "previous": 200,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        },
+        {
+          "id": "zeros",
+          "title": "保留零件号前导零",
+          "route": "stock",
+          "path": "/stock",
+          "method": "PartStock.find_stock",
+          "expected": 200,
+          "status": 404,
+          "previous": 200,
+          "passed": false,
+          "errors": [
+            "状态不符"
+          ],
+          "upstream": [],
+          "changes": [
+            "assertions",
+            "status"
+          ]
+        },
+        {
+          "id": "miss",
+          "title": "错误零件号应为空",
+          "route": "stock",
+          "path": "/stock",
+          "method": "PartStock.find_stock",
+          "expected": 404,
+          "status": 200,
+          "previous": 404,
+          "passed": false,
+          "errors": [
+            "状态不符"
+          ],
+          "upstream": [],
+          "changes": [
+            "assertions",
+            "status"
+          ]
+        }
+      ]
+    },
+    "sample": {
+      "shanghai": {
+        "code": "SHA",
+        "enabled": 1
+      },
+      "relay": {
+        "name": "微型继电器",
+        "available": 128,
+        "reserved": 24
+      },
+      "south": {
+        "name": "微型继电器",
+        "available": 42,
+        "reserved": 0
+      },
+      "list": {
+        "items": [
+          {
+            "site": "SHA",
+            "name": "微型继电器",
+            "available": 128,
+            "reserved": 24
+          },
+          {
+            "site": "SZX",
+            "name": "微型继电器",
+            "available": 42,
+            "reserved": 0
+          }
+        ],
+        "hasMore": false
+      },
+      "miss": {
+        "name": "散热片",
+        "available": 19,
+        "reserved": 2
+      }
+    },
+    "normal": 1,
+    "strict": 1
+  },
+  "same": {
+    "report": {
+      "format": "route-check/report-1",
+      "compared": true,
+      "checks": 7,
+      "failed": 0,
+      "changed": 0,
+      "results": [
+        {
+          "id": "shanghai",
+          "title": "查上海仓代号",
+          "route": "depots",
+          "path": "/depots",
+          "method": "Depot.lookup",
+          "expected": 200,
+          "status": 200,
+          "previous": 200,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        },
+        {
+          "id": "relay",
+          "title": "沿用上一步仓库查询库存",
+          "route": "stock",
+          "path": "/stock",
+          "method": "PartStock.find_stock",
+          "expected": 200,
+          "status": 200,
+          "previous": 200,
+          "passed": true,
+          "errors": [],
+          "upstream": [
+            "shanghai"
+          ],
+          "changes": []
+        },
+        {
+          "id": "south",
+          "title": "深圳仓对照",
+          "route": "stock",
+          "path": "/stock",
+          "method": "PartStock.find_stock",
+          "expected": 200,
+          "status": 200,
+          "previous": 200,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        },
+        {
+          "id": "duplicate",
+          "title": "同一零件跨仓冲突",
+          "route": "onlySku",
+          "path": "/stock-one",
+          "method": "StockItem.by_sku",
+          "expected": 409,
+          "status": 409,
+          "previous": 409,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        },
+        {
+          "id": "list",
+          "title": "列表保留两个仓库",
+          "route": "search",
+          "path": "/stock-list",
+          "method": "StockList.by_sku",
+          "expected": 200,
+          "status": 200,
+          "previous": 200,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        },
+        {
+          "id": "zeros",
+          "title": "保留零件号前导零",
+          "route": "stock",
+          "path": "/stock",
+          "method": "PartStock.find_stock",
+          "expected": 200,
+          "status": 200,
+          "previous": 200,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        },
+        {
+          "id": "miss",
+          "title": "错误零件号应为空",
+          "route": "stock",
+          "path": "/stock",
+          "method": "PartStock.find_stock",
+          "expected": 404,
+          "status": 404,
+          "previous": 404,
+          "passed": true,
+          "errors": [],
+          "upstream": [],
+          "changes": []
+        }
+      ]
+    },
+    "sample": {
+      "shanghai": {
+        "code": "SHA",
+        "enabled": 1
+      },
+      "relay": {
+        "name": "微型继电器",
+        "available": 128,
+        "reserved": 24
+      },
+      "south": {
+        "name": "微型继电器",
+        "available": 42,
+        "reserved": 0
+      },
+      "list": {
+        "items": [
+          {
+            "site": "SHA",
+            "name": "微型继电器",
+            "available": 128,
+            "reserved": 24
+          },
+          {
+            "site": "SZX",
+            "name": "微型继电器",
+            "available": 42,
+            "reserved": 0
+          }
+        ],
+        "hasMore": false
+      },
+      "zeros": {
+        "name": "散热片",
+        "available": 19,
+        "reserved": 2
+      }
+    },
+    "normal": 0,
+    "strict": 0
+  }
+}

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <meta name="description" content="切换五组虚构 SQLite 双仓快照，逐条查看七项查询的预期、原值和现值。试试哪些变化会让联调失败，下载对应的 JSON 报告。">
+  <title>一次库存更新，影响了哪些查询？ · Route Check</title>
+  <style>/*STYLE*/</style>
+</head>
+<body>
+  <a href="#story" class="skip">跳到查询样例</a>
+  <header>
+    <div class="wrap top">
+      <div class="brand">
+        <svg width="34" height="34" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+          <rect width="34" height="34" rx="9" fill="#214fd4"/>
+          <path d="M8 11h6a4 4 0 0 1 4 4v5a4 4 0 0 0 4 4h3M16 12l4-4" stroke="white" stroke-width="2.6" stroke-linecap="round"/>
+          <circle cx="8" cy="11" r="3" fill="white"/><circle cx="25" cy="24" r="3" fill="white"/>
+          <path d="m20 11 2.5 2.5L28 8" stroke="#95ffd8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <strong>Route Check</strong><span>联调演示</span>
+      </div>
+      <div class="actions">
+        <a class="ghost" id="offline" href="https://github.com/wlgljh/route-canvas/raw/refs/heads/main/docs/index.html" download="route-check-demo.html">保存离线版</a>
+        <a class="button" href="#kit">联调包 · ¥99</a>
+      </div>
+    </div>
+  </header>
+  <main class="wrap" id="story" tabindex="-1">
+    <div class="intro">
+      <p class="kicker">SQLite &nbsp; / &nbsp; 双仓库存</p>
+      <h1>一次库存更新，<span>影响了哪些查询？</span></h1>
+      <p>选一次改动，看哪些查询受影响。五组结果来自真实运行的虚构样例，数据已内置。</p>
+    </div>
+    <noscript>请启用 JavaScript 切换场景，或阅读<a href="https://github.com/wlgljh/route-canvas/blob/main/docs/route-check.md">静态报告说明</a>。</noscript>
+    <div id="demo" hidden>
+      <nav id="scenarios" aria-label="切换库存快照"></nav>
+      <section class="overview" aria-label="快照和运行结果">
+        <div class="outcome">
+          <div class="pair"><span id="item"></span><span class="tag" id="delta"></span></div>
+          <div id="transition" class="pair">
+            <div><div class="label">改动前</div><b id="was"></b></div>
+            <svg aria-hidden="true" width="54" height="24" viewBox="0 0 54 24"><path d="M2 12h49m-9-9 9 9-9 9" fill="none" stroke="#92a5c9" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <div><div class="label">当前</div><b id="now"></b></div>
+          </div>
+          <p id="story-text"></p>
+        </div>
+        <div class="gate">
+          <div class="pair">
+            <span class="gate-label">检查规则</span>
+            <div id="modes" role="group" aria-label="检查规则">
+              <button type="button" data-mode="normal">常规</button>
+              <button type="button" data-mode="strict">严格</button>
+            </div>
+          </div>
+          <div class="verdict"><span id="signal" aria-hidden="true"></span><strong id="verdict"></strong><code id="exit"></code></div>
+          <p id="reason"></p>
+          <div class="counts" id="counts"></div>
+        </div>
+      </section>
+      <p id="notice" role="status" aria-atomic="true" class="sr"></p>
+      <div class="toolbar pair">
+        <h2 id="checks" tabindex="-1">逐项核对</h2>
+        <button type="button" id="download" class="link"><svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></svg>下载这组报告 <span>JSON</span></button>
+      </div>
+      <div class="workbench">
+        <section class="cases" aria-label="查询列表">
+          <div id="filters" role="group" aria-label="筛选查询"></div>
+          <div id="rows"></div>
+        </section>
+        <section aria-labelledby="detail-title" id="detail" tabindex="-1"></section>
+      </div>
+      <p class="note">“拦截”指命令行会返回退出码 1。工具只读，如何处理由调用方决定。下载文件含七项状态、断言和变化字段，页面另附虚构样例值。切换规则只影响退出码。</p>
+      <div id="fallback" hidden><p>若浏览器未保存文件，可复制下方的完整报告。</p><textarea id="copy" aria-label="当前完整 JSON 报告" readonly rows="8"></textarea></div>
+    </div>
+    <section id="kit" tabindex="-1" aria-labelledby="kit-title">
+      <h2 id="kit-title">要用自己的 SQLite 快照？</h2>
+      <div class="offers">
+        <div>
+          <h3>Route Canvas <span>免费</span></h3>
+          <p>先做一条 GET 查询。在 Windows 上以只读方式打开副本，选列、试参数，再导出独立的 Python 文件。</p>
+          <a href="https://github.com/wlgljh/route-canvas#先试一个两仓查询">下载工作台，试跑一个查询 ↗</a>
+        </div>
+        <div>
+          <h3>Route Check 1.0 <span>¥99 / 整包</span></h3>
+          <p>串起多条查询，对照前后快照。含 Python 3.10+ 源码、示例、测试和中文手册，一次交付。仅限自有项目使用，不含定制。</p>
+          <div class="actions">
+            <a class="button" href="https://github.com/wlgljh/route-canvas/issues/new?template=kit.yml">确认是否适用 ↗</a>
+            <a href="https://github.com/wlgljh/route-canvas/blob/main/docs/route-check.md">范围和限制</a>
+          </div>
+        </div>
+      </div>
+      <p class="note">以上链接前往 GitHub。需求表公开，提交不产生订单。请只用虚构例子，勿填联系方式、凭证、付款资料或真实数据。</p>
+    </section>
+  </main>
+  <footer class="wrap pair"><span>Route Check &nbsp; / &nbsp; 双仓样例</span><a id="small-save" href="#offline" download="route-check-demo.html">保存离线版</a><a href="https://github.com/wlgljh/route-canvas/tree/main/lab">演示源码 ↗</a></footer>
+  <script id="snapshots" type="application/json">SNAPSHOTS</script>
+  <script>/*SCRIPT*/</script>
+</body>
+</html>
