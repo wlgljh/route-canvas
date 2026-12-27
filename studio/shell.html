@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#112441">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__HASH__'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
+  <meta name="description" content="打开 Route Canvas 方案，选择查询参数、引用上一步结果、设置响应断言并保存 suite.json。单文件本地编辑，不读取数据库。">
+  <title>联调清单 · Route Canvas</title>
+  <style>/* CSS */</style>
+</head>
+<body>
+  <a class="skip" href="#caseTitle">跳到用例编辑</a>
+  <header>
+    <div class="shell top">
+      <div class="identity">
+        <svg width="34" height="34" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+          <path d="M17 2.5 30 10v14l-13 7.5L4 24V10zM4.5 10 17 17.5 29.5 10M17 17.5V31M23.5 6.4l-13 7.4" stroke="#73efdd" stroke-width="2.2" stroke-linejoin="round"/>
+        </svg>
+        <strong>Route Canvas</strong>
+        <h1>联调清单</h1>
+      </div>
+      <nav aria-label="文件">
+        <button id="help" aria-controls="guide" aria-expanded="false">用法</button>
+        <button id="open">打开文件</button>
+        <button id="save" class="strong">导出清单 ↓</button>
+        <button id="locate" hidden>定位问题</button>
+        <input type="file" id="picker" accept=".json,application/json" hidden multiple aria-label="选择路由方案和清单">
+      </nav>
+    </div>
+  </header>
+  <noscript><p>需要 JavaScript 才能在本地处理方案。</p></noscript>
+  <main class="shell">
+    <section id="guide" hidden aria-labelledby="guideTitle">
+      <h2 id="guideTitle" tabindex="-1">把几条查询放进同一份清单</h2>
+      <div class="guides">
+        <section><h3>01　选方案</h3><p>点「打开文件」，选择同一目录的 1 至 40 份 <code>.route.json</code>。要继续编辑，按住 Ctrl 或 ⌘ 同时选上 <code>suite.json</code>。只打开方案时，每份方案会生成一条待填写的用例。</p></section>
+        <section><h3>02　设预期</h3><p>请求参数可填固定值，或选「引用」，从之前的任意一条成功查询中选取返回字段。写编号时选「文本」，保留前导零。执行器核对字段时会区分文本、整数和小数，<code>128</code> 与 <code>128.0</code> 的类型不同。</p></section>
+        <section><h3>03　导出再运行</h3><p>把导出的 <code>suite.json</code> 与原方案放在同一目录。下载名若带序号，先在新目录改回原名。此页仅检查清单结构，不连库。使用另行提供的 Route Check 在本地可信 SQLite 副本上执行。</p></section>
+      </div>
+      <p>只用脱敏测试值。清单会保留文件名、用例名称、参数和期望值。刷新或关闭页面后，未导出的编辑无法恢复。请勿在公开表单粘贴清单。</p>
+      <button id="closeHelp">收起用法</button>
+    </section>
+
+    <div class="context">
+      <div class="lead">
+        <span id="tag">双仓样例</span>
+        <p id="brief">先用编号 007 找到仓库，再查同仓的继电器。</p>
+      </div>
+      <div class="contextActions">
+        <button id="original" class="link">原始样例 ZIP ↓</button>
+        <button id="restart" class="link">重置样例</button>
+      </div>
+    </div>
+
+    <p role="status" id="notice" aria-atomic="true"></p>
+    <div class="workspace">
+      <section class="rail panel" aria-labelledby="sequenceTitle">
+        <div class="line"><h2 id="sequenceTitle" tabindex="-1">执行顺序</h2><span id="total"></span></div>
+        <ol id="cases"></ol>
+        <div class="new">
+          <label for="choose">从方案添加用例</label>
+          <select id="choose"></select>
+          <button id="add">＋ 添加到末尾</button>
+        </div>
+      </section>
+      <section id="editor" class="panel" aria-labelledby="caseTitle">
+        <div class="line">
+          <h2 id="caseTitle" tabindex="-1">编辑用例</h2>
+          <div class="tools">
+            <button id="undo" aria-label="撤销上次编辑">撤销</button>
+            <button id="redo" aria-label="重做上次编辑">重做</button>
+          </div>
+        </div>
+        <div class="caseTop">
+          <label class="sr" for="title">用例名称，可选</label>
+          <input id="title" placeholder="用例名称（可选）" autocomplete="off">
+          <div class="routeLine"><code id="route"></code><span id="method"></span><span id="mode"></span></div>
+        </div>
+        <div class="editBlock">
+          <div class="groupHeading"><h3>请求参数</h3><code id="table"></code></div>
+          <div id="params"></div>
+        </div>
+        <div class="editBlock">
+          <div class="groupHeading">
+            <h3>预期响应</h3>
+            <label class="sr" for="status">预期状态码</label>
+            <select id="status"></select>
+          </div>
+          <p id="statusNote" class="small" hidden></p>
+          <div id="expect">
+            <div id="listOptions" hidden>
+              <label>返回行数<select id="count"></select></label>
+              <label>还有下一页<select id="more"></select></label>
+            </div>
+            <div id="rules"></div>
+            <button id="addRule" class="soft">＋ 检查返回字段</button>
+            <p class="small" id="typeHint">编号有前导零时用文本。数字核对会区分整数 128 和小数 128.0。</p>
+          </div>
+        </div>
+        <div class="actions">
+          <button id="up">↑ 上移</button><button id="down">↓ 下移</button>
+          <button id="duplicate">复制用例</button>
+          <button id="remove">删除</button>
+        </div>
+        <p id="orderNote" class="small"></p>
+        <div class="stepNav">
+          <button id="prev">上一步</button>
+          <button id="list">回到清单</button>
+          <button id="next">下一步</button>
+        </div>
+      </section>
+      <aside aria-label="检查与导出">
+        <section class="review" aria-labelledby="reviewTitle">
+          <h2 id="reviewTitle">清单检查</h2>
+          <div class="summary"><strong id="statusTitle"></strong><span id="dirty"></span></div>
+          <p id="statusDetail" tabindex="-1" role="status" aria-atomic="true"></p>
+          <button id="firstError" hidden>定位问题</button>
+          <div id="flow"></div>
+          <div class="exports">
+            <button id="preview" aria-controls="source" aria-expanded="false">预览 suite.json</button>
+            <button id="exportBelow" class="strong">导出清单 ↓</button>
+          </div>
+          <p class="boundary">只检查配置，尚未查询数据库。</p>
+        </section>
+        <section class="panel planList" aria-labelledby="filesTitle">
+          <div class="line"><h2 id="filesTitle">路由方案</h2><span id="fileCount"></span></div>
+          <ul id="fileList"></ul>
+          <p class="small">文件留在本机。请在同一目录保存清单与方案。</p>
+        </section>
+      </aside>
+    </div>
+    <section id="source" class="panel" hidden aria-labelledby="sourceTitle">
+      <div class="line">
+        <h2 id="sourceTitle" tabindex="-1">suite.json</h2>
+        <div class="tools"><button id="copy">复制内容</button><button id="closeSource">收起</button></div>
+      </div>
+      <p>包含你的输入和预期值，请勿粘贴到公开页面。</p>
+      <textarea id="output" aria-label="清单完整内容" wrap="off" spellcheck="false" autocomplete="off" readonly></textarea>
+      <p id="copyNotice" role="status" aria-atomic="true"></p>
+    </section>
+    <section class="finish" aria-labelledby="runTitle">
+      <div>
+        <h2 id="runTitle">准备运行这份清单？</h2>
+        <p>编辑器和四条样例免费。多路由执行器 Route Check 1.0 单独提供，整包 99 元，需 Python 3.10+。</p>
+        <p>GitHub 询问表公开，只填虚构例子。请勿附上清单、联系方式或付款资料。</p>
+      </div>
+      <div>
+        <a href="https://wlgljh.github.io/route-canvas/" rel="noopener noreferrer" target="_blank">查看七条用例的实测报告 ↗</a>
+        <a href="https://github.com/wlgljh/route-canvas/blob/main/docs/route-check.md" rel="noopener noreferrer" target="_blank">范围与限制 ↗</a>
+        <a href="https://github.com/wlgljh/route-canvas/issues/new?template=kit.yml" rel="noopener noreferrer" target="_blank">询问适用性 ↗</a>
+      </div>
+    </section>
+  </main>
+  <footer class="shell">
+    <span>Route Canvas · 本机处理，不上传内容</span>
+    <div>
+      <a href="https://github.com/wlgljh/route-canvas/tree/main/studio" target="_blank" rel="noopener noreferrer">说明与源码 ↗</a>
+      <a id="offline" href="./plan.html" download="route-planner.html">下载离线编辑器 ↓</a>
+    </div>
+  </footer>
+  <dialog id="decision" aria-labelledby="confirmTitle" aria-describedby="confirmDetail">
+    <h2 id="confirmTitle"></h2>
+    <p id="confirmDetail"></p>
+    <div class="tools"><button id="cancel" autofocus>取消</button><button id="confirm" class="danger">继续</button></div>
+  </dialog>
+  <script>/* APP */</script>
+</body>
+</html>

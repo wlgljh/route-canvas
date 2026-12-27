@@ -7,3 +7,4 @@
 *.sqlite3
 *.log
 *.route.json
+!/examples/stock.route.json

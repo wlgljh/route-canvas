@@ -6,6 +6,8 @@
 
 **[免安装体验双仓联调](https://wlgljh.github.io/route-canvas/)**　上海库存少 12 件，为什么一项未通过，却有两项变化？切换五组已运行的快照，核对七条查询和完整报告。
 
+**[打开免费的联调清单编辑器](https://wlgljh.github.io/route-canvas/plan.html)**　在第二步选第一步返回的仓库，再填要检查的库存。可以下载四条样例、导入自己的方案、导出 `suite.json`。编辑器不读库。[上手与离线使用](studio/README.md)
+
 [自己生成两份库存快照](GUIDE.md#库存变化实测) · [可选多路由联调包的验收样例与价格](docs/route-check.md)
 
 ![Route Canvas，SKU 和仓库两条连线映射到库存表，右边显示零件名、可用量和预留量](docs/workspace.png)

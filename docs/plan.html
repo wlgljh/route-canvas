@@ -1,0 +1,1725 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#112441">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sjIHsUdmonSXZViES+JVSjFkHXqpuooNL5WknmC75l8='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
+  <meta name="description" content="打开 Route Canvas 方案，选择查询参数、引用上一步结果、设置响应断言并保存 suite.json。单文件本地编辑，不读取数据库。">
+  <title>联调清单 · Route Canvas</title>
+  <style>* { box-sizing: border-box; }
+:root {
+  --ink: #142742;
+  --night: #122541;
+  --dim: #50627a;
+  --line: #dbe4ed;
+  --base: #f3f6fa;
+  --blue: #1e4bb9;
+  --fresh: #b2f5dd;
+  --good: #11614f;
+  --red: #a12c35;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  color-scheme: light;
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+  color: var(--ink);
+  background: var(--base);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.58;
+  overflow-wrap: anywhere;
+}
+body, p, h1, h2, h3, ol, ul { margin: 0; }
+ul, ol { list-style: none; padding: 0; }
+[hidden] { display: none !important; }
+h1, h2 { font-size: 1.07rem; font-weight: 680; }
+h3 { font-size: 1rem; }
+code, .mono { font-family: var(--mono); }
+button, input, select, textarea {
+  font: inherit;
+  font-size: .93rem;
+  min-width: 0;
+  color: inherit;
+  background: white;
+  border: 1px solid #c6d2e0;
+  border-radius: 9px;
+  min-height: 42px;
+  padding: 7px 11px;
+}
+input, select, textarea { width: 100%; }
+select { text-overflow: ellipsis; padding-inline: 8px; }
+button, a { font-size: .91rem; font-weight: 620; }
+button, select { cursor: pointer; }
+button { transition: background .13s, border-color .13s; }
+button:hover:not(:disabled), select:hover:not(:disabled) { background: #f2f6ff; border-color: #7999dc; }
+button:disabled, select:disabled { background: #eff2f6; color: #627084; border-color: #e1e7ed; cursor: not-allowed; }
+a, button.link { color: var(--blue); text-underline-offset: 3px; }
+a { display: inline-flex; align-items: center; min-height: 44px; }
+a:hover { text-decoration-thickness: 2px; }
+button.link { border: none; padding-inline: 4px; background: transparent; }
+button.link:hover:not(:disabled) { background: #e4ecff; text-decoration: underline; }
+:focus-visible { outline: 3px solid #2c60d3; outline-offset: 3px; }
+:where(section,h2,button,input,select,textarea) { scroll-margin-block: 24px; }
+#caseTitle:focus, #sourceTitle:focus { outline: none; }
+.skip, .sr {
+  position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%);
+}
+.skip:focus { clip-path: none; top: 8px; left: 15px; z-index: 2; background: white; padding: 8px; width: auto; height: auto; }
+.shell { width: 100%; max-width: 1480px; padding-inline: 4%; margin-inline: auto; }
+header { background: var(--night); color: white; }
+.top, .identity, nav, .context, .contextActions, .lead, .line, .tools, .groupHeading, .actions,
+.routeLine, .finish, .finish > div:last-child, footer, footer > div, .summary, .stepMeta, .stepHeading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.top, .context, .line, .finish, footer, .groupHeading, .summary { justify-content: space-between; }
+.top, .context, .lead, .line, .actions, .finish, .routeLine, footer,
+footer > div, .finish > div:last-child { flex-wrap: wrap; }
+.exports { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; }
+.stepNav, #exportBelow { display: none; }
+#locate { background: #ffe3cb; color: #652d08; border-color: #ffe3cb; }
+#locate:hover { background: #fff2e7; color: #652d08; }
+.top { min-height: 74px; padding-top: 12px; padding-bottom: 12px; }
+.identity { gap: 12px; white-space: nowrap; }
+.identity svg { color: #73efdd; flex-shrink: 0; }
+.identity strong { font-size: 1.2rem; letter-spacing: -.025em; }
+.identity h1 { margin-left: 4px; padding-left: 16px; border-left: 1px solid #49617e; color: #dce7ff; }
+nav button, .review button { color: white; border-color: #637797; background: #1c3355; padding-inline: 17px; }
+nav #help { border-color: transparent; background: transparent; }
+nav .strong { background: var(--fresh); border-color: var(--fresh); color: #0f3031; }
+nav button:hover:not(:disabled), nav #help:hover, .review button:hover:not(:disabled) {
+  background: #30517e; color: #fff; border-color: #aac6fc;
+}
+nav .strong:hover:not(:disabled) { color: var(--night); background: #d2ffef; border-color: #d2ffef; }
+nav button:disabled, .review button:disabled { color: #c0cde0; background: #324764; border-color: #455c78; }
+nav :focus-visible, .review :focus-visible { outline-color: #b1fff2; }
+.context { min-height: 78px; padding-block: 12px; }
+.lead { gap: 8px 13px; }
+.lead p { color: var(--dim); font-size: .94rem; }
+#tag { background: #e0eaff; color: #183f99; border-radius: 6px; padding: 4px 9px; font-size: .86rem; font-weight: 660; }
+.contextActions { gap: 14px; }
+#notice:empty, #copyNotice:empty { display: none; }
+#notice, #copyNotice, .issue {
+  color: var(--good); font-size: .92rem; border-radius: 9px; padding: 10px 14px; background: #ddf6ed;
+}
+#notice { margin: 0 0 14px; }
+#notice.error, .issue { color: #862332; background: #fff1ef; }
+#copyNotice { margin-top: 8px; }
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(219px, .91fr) minmax(0, 2.32fr) minmax(230px, 1fr);
+  gap: 19px;
+  align-items: start;
+}
+.workspace > *, .guides > *, .fields > *, .inputLine > *, .fieldPart > *,
+.linkTo > *, .rule > *, .rulePath > *, .flow > *, .case > * { min-width: 0; }
+.panel, #guide, .review, .finish {
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 17px;
+  box-shadow: 0 5px 14px #102b4f04, 0 1px 3px #102b4f04;
+}
+.rail, .planList, .review { padding: 20px 18px; }
+.line > span { color: var(--dim); font-size: .85rem; font-weight: 580; }
+#cases { margin: 17px -6px 0; padding-inline: 6px; max-height: 61vh; overflow-y: auto; }
+#cases li { position: relative; padding-bottom: 12px; }
+#cases li:not(:last-child)::after {
+  position: absolute; left: 24px; bottom: 0; content: ""; height: 12px; border-left: 1px solid #bdcee5;
+}
+.case {
+  display: block; text-align: left; width: 100%; padding: 13px 11px; border-color: #dce4ef; border-radius: 11px;
+}
+.case[aria-current] {
+  background: #edf3ff; border-color: var(--blue); box-shadow: inset 3px 0 var(--blue); color: #143f9b;
+}
+.stepHeading { gap: 9px; line-height: 1.46; }
+.stepHeading strong { flex: 1; font-size: .93rem; font-weight: 650; }
+.num { flex: none; font: 700 .83rem/26px var(--mono); color: #425a7e; background: #eff3f8; border-radius: 6px; min-width: 26px; text-align: center; }
+[aria-current] .num { background: var(--blue); color: #fff; }
+.stepMeta { padding-left: 35px; font: .8rem/1.55 var(--mono); color: var(--dim); margin-top: 4px; gap: 5px 10px; flex-wrap: wrap; }
+.stepMeta strong { font-size: .75rem; color: #8f2535; }
+.new { margin-top: 5px; padding-top: 15px; border-top: 1px solid var(--line); display: grid; gap: 9px; }
+.new label, #listOptions label { font-size: .89rem; color: var(--dim); font-weight: 610; }
+.new select { font: .9rem var(--mono); }
+.new button, button.soft { color: var(--blue); border: 1px solid #bfd0f6; background: #f4f7ff; }
+#editor { padding: 18px 25px; }
+.tools { gap: 7px; flex-wrap: nowrap; }
+.tools button, #statusTitle, #dirty, #tag, .contextActions button { white-space: nowrap; }
+.tools button { min-height: 37px; padding: 5px 12px; }
+.caseTop { margin-top: 14px; }
+#title { font-weight: 680; font-size: 1.22rem; padding: 9px 12px; }
+.routeLine { margin-top: 10px; gap: 5px 13px; font-size: .86rem; color: var(--dim); }
+#route { color: var(--good); font-size: .89rem; font-weight: 700; }
+#method { font-family: var(--mono); }
+#mode { color: #584290; background: #f2edff; padding: 1px 7px; border-radius: 5px; font-size: .78rem; }
+.editBlock { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.groupHeading { margin-bottom: 10px; flex-wrap: wrap; }
+#table { color: var(--dim); font-size: .86rem; }
+#params, #rules, .fields { display: grid; gap: 10px; grid-template-columns: minmax(0,1fr); }
+.param { padding: 12px; border-radius: 12px; background: #f5f8fc; border: 1px solid #e5ebf3; }
+.param.connected { background: #edf5ff; border-color: #d8e7fb; }
+.inputLine {
+  display: grid; grid-template-columns: minmax(72px,.86fr) minmax(93px, 109px) minmax(80px,1.43fr); gap: 10px;
+  align-items: center;
+}
+.paramName code { display: block; font-weight: 700; font-size: 1rem; }
+.paramName span { display: block; font-size: .81rem; color: var(--dim); }
+.linkTo { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; margin-top: 10px; }
+.linkTo span { display: block; color: var(--blue); font-size: .82rem; margin-bottom: 4px; font-weight: 580; }
+.pick, .rulePath { display: flex; gap: 7px; }
+.pick > *, .rulePath > * { flex: 1; min-width: 0; }
+.pick .row, .rulePath .row { flex: 0 0 84px; }
+#status { width: auto; max-width: 100%; color: var(--good); font-weight: 640; }
+#listOptions { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); margin: 0 0 14px; gap: 12px; }
+#listOptions select { margin-top: 5px; color: var(--ink); }
+.rule {
+  display: grid; grid-template-columns: minmax(0,1.12fr) minmax(78px, 98px) minmax(0,1fr) 41px;
+  gap: 8px; align-items: center;
+}
+.rule.listRule { grid-template-columns: minmax(0,1.25fr) 100px minmax(0,1fr) 41px; }
+#addRule { margin: 12px 0 0; }
+.removeField { padding: 4px; font-size: 1.28rem; }
+button.removeField:hover, #remove:hover:not(:disabled) { background: #fff2ef; border-color: #d8929b; color: #9a2232; }
+.fixed { font-size: .9rem; color: var(--dim); }
+.small { font-size: .86rem; line-height: 1.6; color: var(--dim); margin-top: 10px; }
+.actions { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); gap: 8px; }
+.actions button { font-weight: 570; }
+#remove { margin-left: auto; color: var(--red); }
+#remove:disabled { color: var(--dim); }
+.issue { font-weight: 560; font-size: .85rem; margin: 6px 0 0; padding: 8px 10px; }
+[aria-invalid="true"] { border-color: #b34151; }
+aside { display: grid; gap: 17px; }
+.review { background: var(--night); border-color: var(--night); color: #f8faff; }
+.review h2 { font-size: .92rem; color: #cde1ff; }
+.summary { margin-top: 10px; gap: 8px; flex-wrap: wrap; }
+#statusTitle { font-size: 1.38rem; letter-spacing: -.025em; color: var(--fresh); line-height: 1.35; }
+#dirty { color: #e7f1ff; font-size: .81rem; }
+.review.failing #statusTitle { color: #ffce9f; }
+.review button { display: block; width: 100%; }
+#statusDetail { font-size: .91rem; margin: 6px 0 14px; color: #e1eaf8; }
+#flow { margin: 16px 0; padding: 13px 0; border-block: 1px solid #3a506f; }
+.flowLabel { font-size: .83rem; color: #c6d8ed; }
+.flowLabel + .flow { margin-top: 8px; }
+.flow + .flow { margin-top: 13px; }
+.review .flow button { text-align: left; font-size: .89rem; font-weight: 530; padding: 7px 10px; }
+.flow code { display: block; color: var(--fresh); padding: 4px 0; font-size: .88rem; }
+.flow p { color: #f3f6fd; font-size: .9rem; }
+.boundary { margin-top: 10px; text-align: center; color: #c6d8ed; font-size: .82rem; }
+#fileList { margin-top: 8px; max-height: 310px; overflow: auto; }
+#fileList li { border-top: 1px solid #e8edf2; padding-block: 9px; }
+#fileList code { display: block; font-size: .86rem; }
+#fileList span { color: var(--dim); font-size: .82rem; }
+
+#guide, #source, .finish { padding: 20px 24px; margin-top: 20px; }
+.guides { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 22px; margin: 15px 0; }
+.guides h3 { color: var(--blue); }
+#guide p, #source p, .finish p { color: var(--dim); font-size: .93rem; }
+#guide > p { margin-bottom: 12px; }
+#output { font: .94rem/1.5 var(--mono); height: 325px; margin-top: 10px; resize: vertical; padding: 12px; background: #f5f8fc; }
+.finish { gap: 8px 22px; }
+.finish > div:first-child { flex: 1 1 31rem; min-width: 0; }
+.finish p + p { margin-top: 4px; }
+.finish h2 { margin-bottom: 6px; font-size: 1rem; }
+.finish > div:last-child, footer > div { gap: 4px 18px; }
+footer.shell { font-size: .86rem; color: var(--dim); min-height: 96px; padding-block: 15px 26px; }
+footer a { font-size: .86rem; }
+dialog { border: 0; border-radius: 16px; color: var(--ink); max-width: min(90vw, 415px); padding: 23px; }
+dialog::backdrop { background: #101c35a8; }
+dialog p { color: var(--dim); margin: 10px 0 18px; }
+dialog .tools { justify-content: end; }
+button.danger { background: #a82d39; border-color: transparent; color: white; }
+button.danger:hover:not(:disabled) { background: #871528; }
+@media (min-width: 1520px) {
+  .shell { padding-inline: 46px; }
+}
+@media (max-width: 1350px) {
+  .shell { padding-inline: 2.8%; }
+  .workspace { gap: 15px; }
+  #editor { padding: 17px 19px; }
+}
+@media (max-width: 1170px) {
+  .workspace { grid-template-columns: minmax(226px, .85fr) minmax(0, 2fr); }
+  aside { grid-column: 1 / 3; grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .rail { position: sticky; top: 15px; }
+  #exportBelow { display: block; color: #0f3031; background: var(--fresh); border-color: var(--fresh); }
+  #exportBelow:hover { background: #d2ffef; }
+  .stepNav { display: grid; grid-template-columns: 1fr 1.13fr 1fr; gap: 7px; margin-top: 17px; }
+  .stepNav button { padding: 6px 3px; }
+}
+@media (max-width: 980px) {
+  .rule.listRule, .rule { grid-template-columns: minmax(77px, .81fr) minmax(60px, 1.3fr) 42px; }
+  .rulePath { grid-column: 1 / 4; }
+  .ruleBlock { padding: 11px; background: var(--base); border-radius: 10px; }
+  .linkTo { grid-template-columns: minmax(0,1fr); }
+  .guides { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 825px) {
+  .shell { padding-inline: 17px; }
+  .workspace, aside { grid-template-columns: minmax(0,1fr); }
+  aside { grid-column: auto; }
+  .rail { position: static; }
+  #cases { margin-top: 12px; max-height: 222px; }
+  .case { padding: 9px 12px; }
+  #cases li { padding-bottom: 7px; }
+  #cases li:not(:last-child)::after { height: 7px; }
+  .new { grid-template-columns: minmax(0,1fr) max-content; margin-top: 8px; padding-top: 12px; }
+  .new label { grid-column: 1 / 3; }
+  .rail, .planList, .review, #editor, #guide, #source, .finish { padding: 17px; }
+  #fileList { max-height: 235px; }
+  .lead p { font-size: .91rem; }
+  .context { gap: 2px; }
+  .top { gap: 12px; }
+  .contextActions { gap: 10px; }
+  .summary, .flow button, .review h2 { font-size: 1rem; }
+  button, select, input, .tools button { min-height: 44px; }
+  input, select, textarea { font-size: 1rem; }
+}
+@media (max-width: 625px) {
+  nav { width: 100%; display: grid; grid-template-columns: auto minmax(0,1fr) minmax(0,1.1fr); gap: 8px; }
+  nav button { padding: 7px 10px; }
+  .top { padding-block: 14px; }
+  .top .identity { gap: 9px; white-space: normal; }
+  .top .identity > * { white-space: nowrap; }
+  .identity h1 { margin-left: 0; padding-left: 11px; }
+  .identity svg { width: 29px; height: 29px; }
+  .identity h1 { font-size: 1rem; }
+  .identity strong { font-size: 1.1rem; }
+  .lead { display: block; }
+  .lead p { margin-top: 7px; }
+  .inputLine { grid-template-columns: minmax(98px, 32%) minmax(0,1fr); }
+  .paramName { grid-column: 1 / 3; display: flex; align-items: baseline; gap: 5px 13px; flex-wrap: wrap; }
+  .actions { gap: 6px; }
+  .actions button, .tools button { padding-inline: 9px; }
+  footer > div, .finish > div:last-child { gap: 2px 14px; }
+}
+@media (max-width: 420px) {
+  .shell { padding-inline: 11px; }
+  .panel, #guide, .review, .finish { border-radius: 13px; }
+  .rail, .planList, .review, #editor, #guide, #source, .finish { padding: 14px; }
+  .caseTop #title { font-size: 1.05rem; }
+  .case { padding: 9px; }
+  .groupHeading { gap: 5px; }
+  .param { padding: 9px; }
+  .new button, nav button { padding-inline: 7px; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; }
+  #remove { margin-left: 0; }
+  .new { grid-template-columns: minmax(0,1fr) minmax(102px,auto); }
+}
+@media (max-width: 359px) {
+  .new { grid-template-columns: minmax(0,1fr); }
+  .new label { grid-column: auto; }
+  .identity h1 { font-size: .94rem; }
+  .top .identity { gap: 7px; }
+  .identity strong { font-size: 1.02rem; }
+  .ruleBlock { padding: 8px; }
+  .inputLine { gap: 7px; }
+  .pick .row, .rulePath .row { flex-basis: 90px; }
+  select { padding-inline: 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none; }
+}
+@media (forced-colors: active) {
+  .case[aria-current] { border: 3px solid Highlight; }
+}
+@media print {
+  body, :root { background: white; color: black; }
+  body > *, body > main.shell { display: none !important; }
+  body::after { content: "本地清单可能包含测试参数。请使用「导出清单」保存 suite.json。"; }
+}
+</style>
+</head>
+<body>
+  <a class="skip" href="#caseTitle">跳到用例编辑</a>
+  <header>
+    <div class="shell top">
+      <div class="identity">
+        <svg width="34" height="34" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+          <path d="M17 2.5 30 10v14l-13 7.5L4 24V10zM4.5 10 17 17.5 29.5 10M17 17.5V31M23.5 6.4l-13 7.4" stroke="#73efdd" stroke-width="2.2" stroke-linejoin="round"/>
+        </svg>
+        <strong>Route Canvas</strong>
+        <h1>联调清单</h1>
+      </div>
+      <nav aria-label="文件">
+        <button id="help" aria-controls="guide" aria-expanded="false">用法</button>
+        <button id="open">打开文件</button>
+        <button id="save" class="strong">导出清单 ↓</button>
+        <button id="locate" hidden>定位问题</button>
+        <input type="file" id="picker" accept=".json,application/json" hidden multiple aria-label="选择路由方案和清单">
+      </nav>
+    </div>
+  </header>
+  <noscript><p>需要 JavaScript 才能在本地处理方案。</p></noscript>
+  <main class="shell">
+    <section id="guide" hidden aria-labelledby="guideTitle">
+      <h2 id="guideTitle" tabindex="-1">把几条查询放进同一份清单</h2>
+      <div class="guides">
+        <section><h3>01　选方案</h3><p>点「打开文件」，选择同一目录的 1 至 40 份 <code>.route.json</code>。要继续编辑，按住 Ctrl 或 ⌘ 同时选上 <code>suite.json</code>。只打开方案时，每份方案会生成一条待填写的用例。</p></section>
+        <section><h3>02　设预期</h3><p>请求参数可填固定值，或选「引用」，从之前的任意一条成功查询中选取返回字段。写编号时选「文本」，保留前导零。执行器核对字段时会区分文本、整数和小数，<code>128</code> 与 <code>128.0</code> 的类型不同。</p></section>
+        <section><h3>03　导出再运行</h3><p>把导出的 <code>suite.json</code> 与原方案放在同一目录。下载名若带序号，先在新目录改回原名。此页仅检查清单结构，不连库。使用另行提供的 Route Check 在本地可信 SQLite 副本上执行。</p></section>
+      </div>
+      <p>只用脱敏测试值。清单会保留文件名、用例名称、参数和期望值。刷新或关闭页面后，未导出的编辑无法恢复。请勿在公开表单粘贴清单。</p>
+      <button id="closeHelp">收起用法</button>
+    </section>
+
+    <div class="context">
+      <div class="lead">
+        <span id="tag">双仓样例</span>
+        <p id="brief">先用编号 007 找到仓库，再查同仓的继电器。</p>
+      </div>
+      <div class="contextActions">
+        <button id="original" class="link">原始样例 ZIP ↓</button>
+        <button id="restart" class="link">重置样例</button>
+      </div>
+    </div>
+
+    <p role="status" id="notice" aria-atomic="true"></p>
+    <div class="workspace">
+      <section class="rail panel" aria-labelledby="sequenceTitle">
+        <div class="line"><h2 id="sequenceTitle" tabindex="-1">执行顺序</h2><span id="total"></span></div>
+        <ol id="cases"></ol>
+        <div class="new">
+          <label for="choose">从方案添加用例</label>
+          <select id="choose"></select>
+          <button id="add">＋ 添加到末尾</button>
+        </div>
+      </section>
+      <section id="editor" class="panel" aria-labelledby="caseTitle">
+        <div class="line">
+          <h2 id="caseTitle" tabindex="-1">编辑用例</h2>
+          <div class="tools">
+            <button id="undo" aria-label="撤销上次编辑">撤销</button>
+            <button id="redo" aria-label="重做上次编辑">重做</button>
+          </div>
+        </div>
+        <div class="caseTop">
+          <label class="sr" for="title">用例名称，可选</label>
+          <input id="title" placeholder="用例名称（可选）" autocomplete="off">
+          <div class="routeLine"><code id="route"></code><span id="method"></span><span id="mode"></span></div>
+        </div>
+        <div class="editBlock">
+          <div class="groupHeading"><h3>请求参数</h3><code id="table"></code></div>
+          <div id="params"></div>
+        </div>
+        <div class="editBlock">
+          <div class="groupHeading">
+            <h3>预期响应</h3>
+            <label class="sr" for="status">预期状态码</label>
+            <select id="status"></select>
+          </div>
+          <p id="statusNote" class="small" hidden></p>
+          <div id="expect">
+            <div id="listOptions" hidden>
+              <label>返回行数<select id="count"></select></label>
+              <label>还有下一页<select id="more"></select></label>
+            </div>
+            <div id="rules"></div>
+            <button id="addRule" class="soft">＋ 检查返回字段</button>
+            <p class="small" id="typeHint">编号有前导零时用文本。数字核对会区分整数 128 和小数 128.0。</p>
+          </div>
+        </div>
+        <div class="actions">
+          <button id="up">↑ 上移</button><button id="down">↓ 下移</button>
+          <button id="duplicate">复制用例</button>
+          <button id="remove">删除</button>
+        </div>
+        <p id="orderNote" class="small"></p>
+        <div class="stepNav">
+          <button id="prev">上一步</button>
+          <button id="list">回到清单</button>
+          <button id="next">下一步</button>
+        </div>
+      </section>
+      <aside aria-label="检查与导出">
+        <section class="review" aria-labelledby="reviewTitle">
+          <h2 id="reviewTitle">清单检查</h2>
+          <div class="summary"><strong id="statusTitle"></strong><span id="dirty"></span></div>
+          <p id="statusDetail" tabindex="-1" role="status" aria-atomic="true"></p>
+          <button id="firstError" hidden>定位问题</button>
+          <div id="flow"></div>
+          <div class="exports">
+            <button id="preview" aria-controls="source" aria-expanded="false">预览 suite.json</button>
+            <button id="exportBelow" class="strong">导出清单 ↓</button>
+          </div>
+          <p class="boundary">只检查配置，尚未查询数据库。</p>
+        </section>
+        <section class="panel planList" aria-labelledby="filesTitle">
+          <div class="line"><h2 id="filesTitle">路由方案</h2><span id="fileCount"></span></div>
+          <ul id="fileList"></ul>
+          <p class="small">文件留在本机。请在同一目录保存清单与方案。</p>
+        </section>
+      </aside>
+    </div>
+    <section id="source" class="panel" hidden aria-labelledby="sourceTitle">
+      <div class="line">
+        <h2 id="sourceTitle" tabindex="-1">suite.json</h2>
+        <div class="tools"><button id="copy">复制内容</button><button id="closeSource">收起</button></div>
+      </div>
+      <p>包含你的输入和预期值，请勿粘贴到公开页面。</p>
+      <textarea id="output" aria-label="清单完整内容" wrap="off" spellcheck="false" autocomplete="off" readonly></textarea>
+      <p id="copyNotice" role="status" aria-atomic="true"></p>
+    </section>
+    <section class="finish" aria-labelledby="runTitle">
+      <div>
+        <h2 id="runTitle">准备运行这份清单？</h2>
+        <p>编辑器和四条样例免费。多路由执行器 Route Check 1.0 单独提供，整包 99 元，需 Python 3.10+。</p>
+        <p>GitHub 询问表公开，只填虚构例子。请勿附上清单、联系方式或付款资料。</p>
+      </div>
+      <div>
+        <a href="https://wlgljh.github.io/route-canvas/" rel="noopener noreferrer" target="_blank">查看七条用例的实测报告 ↗</a>
+        <a href="https://github.com/wlgljh/route-canvas/blob/main/docs/route-check.md" rel="noopener noreferrer" target="_blank">范围与限制 ↗</a>
+        <a href="https://github.com/wlgljh/route-canvas/issues/new?template=kit.yml" rel="noopener noreferrer" target="_blank">询问适用性 ↗</a>
+      </div>
+    </section>
+  </main>
+  <footer class="shell">
+    <span>Route Canvas · 本机处理，不上传内容</span>
+    <div>
+      <a href="https://github.com/wlgljh/route-canvas/tree/main/studio" target="_blank" rel="noopener noreferrer">说明与源码 ↗</a>
+      <a id="offline" href="./plan.html" download="route-planner.html">下载离线编辑器 ↓</a>
+    </div>
+  </footer>
+  <dialog id="decision" aria-labelledby="confirmTitle" aria-describedby="confirmDetail">
+    <h2 id="confirmTitle"></h2>
+    <p id="confirmDetail"></p>
+    <div class="tools"><button id="cancel" autofocus>取消</button><button id="confirm" class="danger">继续</button></div>
+  </dialog>
+  <script>"use strict";
+
+// Strict local interchange. Keep number lexemes so 007 (text), 7, 7.0 and large IDs stay distinct.
+const RouteList = (() => {
+  const KB = 1024;
+  const byteCount = (s) => new TextEncoder().encode(s).length;
+  const requireOK = (ok, reason) => {
+    if (!ok) throw new Error(reason);
+  };
+  const keywords = new Set(
+    (
+      "False None True and as assert async await break class continue def del elif else except finally " +
+      "for from global if import in is lambda nonlocal not or pass raise return try while with yield"
+    ).split(" "),
+  );
+  const name = (s) => typeof s === "string" && /^[A-Za-z][A-Za-z0-9_]{0,47}$/.test(s) && !keywords.has(s);
+  const text = (s, limit, empty = false) =>
+    typeof s === "string" &&
+    (empty || s !== "") &&
+    s.length <= limit &&
+    !/[\x00-\x1f\x7f-\x9f\ud800-\udfff]/u.test(s);
+  const record = (o) =>
+    o !== null && typeof o === "object" && !Array.isArray(o) && !(o instanceof Literal);
+  const owns = (obj, k) => Object.prototype.hasOwnProperty.call(obj, k);
+  const numberPattern = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[Ee][+-]?\d+)?$/;
+  function decimal(s) {
+    if (typeof s !== "string" || s.length > 256 || !numberPattern.test(s)) return false;
+    if (!s.match(/[Ee.]/)) return true;
+    const n = Number(s);
+    return Number.isFinite(n) && (n !== 0 || !/[1-9]/.test(s.split(/[Ee]/)[0]));
+  }
+  class Literal {
+    constructor(source) {
+      requireOK(decimal(source), "数字无效或超出范围。");
+      this.raw = source;
+    }
+  }
+  const encode = (o, depth = 0) => {
+    if (o instanceof Literal) return o.raw;
+    if (typeof o !== "object" || o === null) return JSON.stringify(o);
+    const array = Array.isArray(o),
+      pad = "  ".repeat(depth);
+    const parts = Object.entries(o).map(
+      ([k, v]) => pad + "  " + (array ? "" : JSON.stringify(k) + ": ") + encode(v, depth + 1),
+    );
+    return (
+      (array ? "[" : "{") +
+      (parts.length ? "\n" + parts.join(",\n") + "\n" + pad : "") +
+      (array ? "]" : "}")
+    );
+  };
+
+  // Reject duplicate names before object construction. JSON.parse alone would keep just the last.
+  function readJSON(input) {
+    const s = input.replace(/^\uFEFF/, "");
+    const ws = /[\x20\t\r\n]*/y;
+    const quoted = /"(?:[^\x00-\x1f"\\]|\\(?:["\\/bfnrt]|u[\da-fA-F]{4}))*"/y;
+    const atom = /true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[Ee][+-]?\d+)?/y;
+    let at = 0,
+      count = 0;
+    function take(rx) {
+      rx.lastIndex = at;
+      const m = rx.exec(s);
+      requireOK(m, "JSON 语法有误。");
+      at = rx.lastIndex;
+      return m[0];
+    }
+    function string() {
+      const val = JSON.parse(take(quoted));
+      requireOK(!/[\ud800-\udfff]/u.test(val), "文本中有不完整的字符。");
+      return val;
+    }
+    function value(depth) {
+      requireOK(++count <= 120000 && depth <= 24, "JSON 过大或嵌套过深。");
+      take(ws);
+      const mark = s[at];
+      if (mark === '"') return string();
+      if (mark !== "{" && mark !== "[") {
+        const word = take(atom);
+        return /^[-0-9]/.test(word) ? new Literal(word) : JSON.parse(word);
+      }
+      const array = mark === "[",
+        end = array ? "]" : "}",
+        out = array ? [] : Object.create(null);
+      at++;
+      take(ws);
+      if (s[at] !== end)
+        for (;;) {
+          if (array) out.push(value(depth + 1));
+          else {
+            const k = string();
+            requireOK(!owns(out, k), "JSON 出现重复键，请先处理再打开。");
+            take(ws);
+            requireOK(s[at++] === ":", "JSON 字段缺少冒号。");
+            out[k] = value(depth + 1);
+          }
+          take(ws);
+          if (s[at] === end) break;
+          requireOK(s[at++] === ",", "JSON 字段之间缺少逗号。");
+          take(ws);
+        }
+      at++;
+      return out;
+    }
+    const root = value(0);
+    take(ws);
+    requireOK(at === s.length, "只接受一份完整的 JSON。");
+    return root;
+  }
+
+  function keys(o, required, optional = []) {
+    const allowed = new Set([...required, ...optional]);
+    requireOK(
+      record(o) && required.every((k) => owns(o, k)) && Object.keys(o).every((k) => allowed.has(k)),
+      "字段缺失或有不支持的键。",
+    );
+  }
+  function plan(file) {
+    const p = readJSON(file.text);
+    keys(p, ["format", "table", "class", "method", "path", "many", "inputs", "outputs"], ["layout"]);
+    requireOK(
+      p.format === "route-canvas/1" && typeof p.many === "boolean",
+      "需要 Route Canvas 路由方案。",
+    );
+    requireOK(
+      text(p.table, 128) && name(p.class) && name(p.method) && p.class !== p.method,
+      "表名、类名或方法名不符合要求。",
+    );
+    requireOK(
+      text(p.path, 100) && /^\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/.test(p.path),
+      "路径格式不对。",
+    );
+    for (const [items, input] of [
+      [p.inputs, true],
+      [p.outputs, false],
+    ]) {
+      const columns = new Set(),
+        names = new Set();
+      requireOK(
+        Array.isArray(items) && items.length && items.length <= (input ? 8 : 24),
+        "字段数不符合要求。",
+      );
+      for (const item of items) {
+        keys(item, input ? ["column", "key", "operator"] : ["column", "key"]);
+        requireOK(text(item.column, 128) && name(item.key), "字段名不符合要求。");
+        requireOK(!input || ["=", "!=", ">", ">=", "<", "<="].includes(item.operator), "比较符号无效。");
+        requireOK(!columns.has(item.column) && !names.has(item.key.toLowerCase()), "列名或别名有重复。");
+        columns.add(item.column);
+        names.add(item.key.toLowerCase());
+      }
+    }
+    // Ignore viewport and layout settings. Never carry a plan's extra metadata into the suite.
+    return {
+      file: file.name,
+      path: p.path,
+      many: p.many,
+      table: p.table,
+      method: p.method,
+      model: p.class,
+      inputs: p.inputs,
+      outputs: p.outputs,
+    };
+  }
+
+  function constant(v, expected) {
+    if (v instanceof Literal) return { kind: "number", value: v.raw };
+    if (typeof v === "string") return { kind: v === "" ? "empty" : "text", value: v };
+    if (expected && (v === null || typeof v === "boolean")) return { kind: String(v), value: "" };
+    throw new Error("请使用简单值，或改用有效的上游引用。");
+  }
+  function literal(field, expected) {
+    if (field.kind === "number") return new Literal(field.value);
+    if (field.kind === "empty") return "";
+    if (expected && ["true", "false", "null"].includes(field.kind)) return JSON.parse(field.kind);
+    requireOK(
+      field.kind === "text" && text(field.value, expected ? 2048 : 512),
+      field.value === ""
+        ? "请填值。需要空文本时选择「空串」。"
+        : "请用不超过 " + (expected ? 2048 : 512) + " 个字符的单行文本，去掉控制字符。",
+    );
+    return field.value;
+  }
+
+  function unpackCase(raw, routes) {
+    keys(raw, ["id", "route", "params", "expect"], ["title"]);
+    requireOK(name(raw.id) && name(raw.route) && owns(routes, raw.route), "用例编号或路由无效。");
+    if (owns(raw, "title")) requireOK(text(raw.title, 68), "标题应为 1 至 68 个字符。");
+    const p = routes[raw.route],
+      e = raw.expect;
+    keys(
+      raw.params,
+      p.inputs.map((x) => x.key),
+    );
+    const params = Object.fromEntries(
+      p.inputs.map(({ key }) => {
+        const v = raw.params[key];
+        if (!record(v)) return [key, constant(v, false)];
+        keys(v, ["from", "at"]);
+        requireOK(name(v.from) && text(v.at, 256), "引用格式有误。");
+        return [key, { kind: "link", from: v.from, at: v.at }];
+      }),
+    );
+    keys(e, ["status"], ["equals", "count", "hasMore"]);
+    const status = e.status instanceof Literal ? e.status.raw : "";
+    requireOK(["200", "404", "409"].includes(status), "只支持 200、404、409 状态。");
+    requireOK(
+      status === "200" || (Object.keys(e).length === 1 && !p.many),
+      "列表只支持 200。非成功响应只可检查状态。",
+    );
+    const rules = [];
+    if (owns(e, "equals")) {
+      requireOK(record(e.equals) && Object.keys(e.equals).length > 0, "字段断言不能为空。");
+      for (const [at, v] of Object.entries(e.equals)) rules.push({ at, ...constant(v, true) });
+    }
+    if (owns(e, "count")) requireOK(p.many && e.count instanceof Literal, "列表行数无效。");
+    if (owns(e, "hasMore")) requireOK(p.many && typeof e.hasMore === "boolean", "更多标记须为布尔值。");
+    return {
+      id: raw.id,
+      title: raw.title || "",
+      route: raw.route,
+      params,
+      status,
+      rules,
+      count: owns(e, "count") ? e.count.raw : "",
+      more: owns(e, "hasMore") ? String(e.hasMore) : "",
+    };
+  }
+
+  const outputPath = (p, key, row = 0) => (p.many ? "/items/" + row + "/" + key : "/" + key);
+  function decodePath(plan, at, count, manyFlag = false) {
+    if (plan.many && manyFlag && at === "/hasMore") return { key: "hasMore", row: null };
+    const match =
+      typeof at === "string" &&
+      (plan.many ? /^\/items\/(0|[1-9]\d?)\/([^/]+)$/.exec(at) : /^\/([^/]+)$/.exec(at));
+    requireOK(match && plan.outputs.some((o) => o.key === match.at(-1)), "找不到可用的返回字段。");
+    const row = plan.many ? Number(match[1]) : null;
+    if (row !== null) {
+      requireOK(row < 50, "只可选择列表的前 50 行。");
+      if (count !== "") requireOK(row < Number(count), "所选行超出了预期的列表行数。");
+    }
+    return { key: match.at(-1), row };
+  }
+  function validate(doc) {
+    const issues = [],
+      previous = new Map();
+    const output = { format: "route-check/1", plans: {}, cases: [] };
+    const names = Object.keys(doc.routes);
+    for (const id of names) output.plans[id] = doc.routes[id].file;
+    let links = 0;
+    function inspect(i, field, work) {
+      let target = "";
+      try {
+        return work((control) => {
+          target = control;
+        });
+      } catch (e) {
+        issues.push({ index: i, field, target, reason: e.message });
+        return undefined;
+      }
+    }
+    if (!doc.cases.length || doc.cases.length > 300 || !names.length || names.length > 40)
+      issues.push({ index: -1, field: "size", reason: "应有 1 至 40 个方案、1 至 300 条用例。" });
+    doc.cases.forEach((c, index) => {
+      const add = (field, reason) => issues.push({ index, field, reason });
+      const check = (field, fn) => inspect(index, field, fn);
+      if (!name(c.id) || previous.has(c.id)) add("title", "用例编号无效或重复。");
+      if (!text(c.title, 68, true)) add("title", "标题最多 68 个字符，请去掉控制字符。");
+      const route = doc.routes[c.route];
+      const item = { id: c.id };
+      if (c.title !== "") item.title = c.title;
+      item.route = c.route;
+      item.params = Object.fromEntries(
+        route.inputs.map(({ key }) => {
+          const data = c.params[key];
+          const value = check("in-" + key, (target) => {
+            if (data.kind !== "link") return literal(data, false);
+            const source = previous.get(data.from);
+            requireOK(source, "请选择排在本步之前的用例。");
+            requireOK(source.status === "200", "上游没有成功响应，请改用其他来源。");
+            const upstream = doc.routes[source.route];
+            target(upstream.many ? "row" : "path");
+            decodePath(upstream, data.at, source.count);
+            target("path");
+            const rule = source.rules.find((r) => r.at === data.at);
+            if (rule)
+              requireOK(
+                !["true", "false", "null"].includes(rule.kind),
+                "上游此字段预期是布尔值或 null，无法作为请求参数。",
+              );
+            if (rule && rule.kind === "text" && rule.value.length > 512)
+              throw new Error("上游文本超过请求参数上限。");
+            links++;
+            return { from: data.from, at: data.at };
+          });
+          return [key, value];
+        }),
+      );
+      const expect = (item.expect = { status: Number(c.status) });
+      if (!["200", "404", "409"].includes(c.status) || (route.many && c.status !== "200"))
+        add("status", "返回状态不适用于这个方案。");
+      if (c.status === "200") {
+        if (route.many && c.count !== "") {
+          if (!/^(?:0|[1-9]|[1-4][0-9]|50)$/.test(c.count)) add("count", "行数应为 0 至 50 的整数。");
+          else expect.count = Number(c.count);
+        }
+        if (route.many && c.more !== "") {
+          if (!["true", "false"].includes(c.more)) add("more", "请选择是否有更多行。");
+          else expect.hasMore = c.more === "true";
+          if (expect.hasMore && c.count !== "" && expect.count !== 50)
+            add("more", "有更多结果时，第一页应返回 50 行。");
+        }
+        if (c.rules.length > 30) add("rules", "每条用例最多有 30 项字段断言。");
+        if (c.rules.length) expect.equals = Object.create(null);
+        const seen = new Set();
+        c.rules.forEach((rule, n) => {
+          check("rule-" + n, (target) => {
+            target(route.many && rule.at !== "/hasMore" ? "row" : "path");
+            const path = decodePath(route, rule.at, c.count, true);
+            target("path");
+            requireOK(!seen.has(rule.at), "这个字段已检查过，请换一项或移除重复断言。");
+            seen.add(rule.at);
+            target("value");
+            const val = literal(rule, true);
+            target("kind");
+            if (route.many && path.row === null)
+              requireOK(
+                typeof val === "boolean" &&
+                  (c.more === "" || val === expect.hasMore) &&
+                  (!val || c.count === "" || c.count === "50"),
+                "hasMore 应为布尔值，且与行数及列表选项一致。",
+              );
+            expect.equals[rule.at] = val;
+          });
+        });
+      }
+      output.cases.push(item);
+      previous.set(c.id, c);
+    });
+    let json = "";
+    if (!issues.length) {
+      json = encode(output) + "\n";
+      if (byteCount(json) > 1024 * KB) {
+        issues.push({ index: -1, field: "size", reason: "清单超过 1 MiB，请拆成较小的清单。" });
+        json = "";
+      }
+    }
+    return { issues, links, json };
+  }
+
+  function blank(doc, route, id) {
+    return {
+      id,
+      route,
+      title: doc.routes[route].method,
+      status: "200",
+      count: "",
+      more: "",
+      rules: [],
+      params: Object.fromEntries(
+        doc.routes[route].inputs.map(({ key }) => [key, { kind: "text", value: "" }]),
+      ),
+    };
+  }
+  function open(files) {
+    requireOK(
+      Array.isArray(files) && files.length && files.length <= 41,
+      "请一起打开 1 至 40 份 .route.json，可同时附带一份 suite.json。",
+    );
+    const supplied = new Map(),
+      seen = new Set();
+    let suite = null;
+    for (const f of files) {
+      requireOK(
+        f &&
+          text(f.name, 255) &&
+          !/[\/\\:*?"<>|\u202a-\u202e\u2066-\u2069]/u.test(f.name) &&
+          typeof f.text === "string",
+        "请检查文件名和编码。",
+      );
+      const k = f.name.normalize("NFC").toLowerCase();
+      requireOK(!seen.has(k), "存在重名文件，请选择同一目录中的一组文件。");
+      seen.add(k);
+      if (f.name === "suite.json") {
+        requireOK(byteCount(f.text) <= 1024 * KB, "suite.json 超出 1 MiB。");
+        suite = readJSON(f.text);
+        keys(suite, ["format", "plans", "cases"]);
+        requireOK(
+          suite.format === "route-check/1" && record(suite.plans) && Array.isArray(suite.cases),
+          "需要 route-check/1 清单。",
+        );
+      } else {
+        requireOK(f.name.endsWith(".route.json"), "只接受 .route.json 和名为 suite.json 的清单。");
+        requireOK(byteCount(f.text) <= 64000, "单份方案不能超过 64,000 字节。");
+        try {
+          supplied.set(f.name, plan(f));
+        } catch (err) {
+          throw new Error("第 " + (supplied.size + 1) + " 份方案无法打开。" + err.message);
+        }
+      }
+    }
+    requireOK(supplied.size && supplied.size <= 40, "需要一同选择 1 至 40 份 .route.json 方案。");
+    const doc = { routes: Object.create(null), cases: [] };
+    if (!suite) {
+      let i = 0;
+      for (const p of supplied.values()) {
+        const route = "route" + ++i;
+        doc.routes[route] = p;
+        doc.cases.push(blank(doc, route, "check" + i));
+      }
+      return doc;
+    }
+    const used = new Set();
+    requireOK(Object.keys(suite.plans).length <= 40, "最多使用 40 个路由名。");
+    for (const [id, path] of Object.entries(suite.plans)) {
+      requireOK(
+        name(id) && typeof path === "string" && supplied.has(path),
+        "请核对清单中的路由名并同时选择所有对应的方案文件。",
+      );
+      used.add(path);
+      doc.routes[id] = supplied.get(path);
+    }
+    requireOK(used.size === supplied.size, "选中了清单未使用的方案，请只打开所需文件。");
+    requireOK(suite.cases.length && suite.cases.length <= 300, "清单需要 1 至 300 条用例。");
+    doc.cases = suite.cases.map((obj, n) => {
+      try {
+        return unpackCase(obj, doc.routes);
+      } catch (err) {
+        throw new Error("第 " + (n + 1) + " 条用例无法打开。" + err.message);
+      }
+    });
+    const issue = validate(doc).issues[0];
+    if (issue)
+      throw new Error((issue.index < 0 ? "" : "第 " + (issue.index + 1) + " 条用例。") + issue.reason);
+    return doc;
+  }
+
+  function dependents(cases, id) {
+    return cases.filter((c) => Object.values(c.params).some((v) => v.kind === "link" && v.from === id));
+  }
+  function orderOK(cases) {
+    const seen = new Set();
+    return cases.every((c) => {
+      if (Object.values(c.params).some((v) => v.kind === "link" && !seen.has(v.from))) return false;
+      seen.add(c.id);
+      return true;
+    });
+  }
+  function nextId(cases) {
+    const used = new Set(cases.map((c) => c.id));
+    let i = 1;
+    while (used.has("step" + i)) i++;
+    return "step" + i;
+  }
+  return Object.freeze({ open, blank, validate, decodePath, outputPath, orderOK, dependents, nextId });
+})();
+if (typeof module !== "undefined" && module.exports) module.exports = RouteList;
+
+;(() => {
+const files = [{"name":"locator.route.json","text":"{\n  \"format\": \"route-canvas/1\",\n  \"table\": \"parts_stock\",\n  \"class\": \"Locator\",\n  \"method\": \"find_bin\",\n  \"path\": \"/locator\",\n  \"many\": false,\n  \"inputs\": [\n    {\n      \"column\": \"sku\",\n      \"key\": \"sku\",\n      \"operator\": \"=\"\n    }\n  ],\n  \"outputs\": [\n    {\n      \"column\": \"depot\",\n      \"key\": \"warehouse\"\n    },\n    {\n      \"column\": \"part_name\",\n      \"key\": \"part\"\n    }\n  ]\n}\n"},{"name":"stock.route.json","text":"{\"format\":\"route-canvas\\/1\",\"table\":\"parts_stock\",\"class\":\"PartStock\",\"method\":\"find_stock\",\"path\":\"\\/stock\",\"many\":false,\"inputs\":[{\"column\":\"sku\",\"key\":\"sku\",\"operator\":\"=\"},{\"column\":\"depot\",\"key\":\"site\",\"operator\":\"=\"}],\"outputs\":[{\"column\":\"part_name\",\"key\":\"name\"},{\"column\":\"available\",\"key\":\"available\"},{\"column\":\"reserved\",\"key\":\"reserved\"}]}"},{"name":"bins.route.json","text":"{\n  \"format\": \"route-canvas/1\",\n  \"table\": \"parts_stock\",\n  \"class\": \"Inventory\",\n  \"method\": \"list_bins\",\n  \"path\": \"/bins\",\n  \"many\": true,\n  \"inputs\": [\n    {\n      \"column\": \"sku\",\n      \"key\": \"sku\",\n      \"operator\": \"=\"\n    }\n  ],\n  \"outputs\": [\n    {\n      \"column\": \"depot\",\n      \"key\": \"warehouse\"\n    },\n    {\n      \"column\": \"available\",\n      \"key\": \"free\"\n    }\n  ]\n}\n"},{"name":"suite.json","text":"{\n  \"format\": \"route-check/1\",\n  \"plans\": {\n    \"locate\": \"locator.route.json\",\n    \"stock\": \"stock.route.json\",\n    \"list\": \"bins.route.json\"\n  },\n  \"cases\": [\n    {\n      \"id\": \"origin\",\n      \"title\": \"定位散热片所在仓库\",\n      \"route\": \"locate\",\n      \"params\": {\n        \"sku\": \"007\"\n      },\n      \"expect\": {\n        \"status\": 200,\n        \"equals\": {\n          \"/warehouse\": \"SHA\"\n        }\n      }\n    },\n    {\n      \"id\": \"sameBin\",\n      \"title\": \"核对同仓的继电器\",\n      \"route\": \"stock\",\n      \"params\": {\n        \"sku\": \"B-204\",\n        \"site\": {\n          \"from\": \"origin\",\n          \"at\": \"/warehouse\"\n        }\n      },\n      \"expect\": {\n        \"status\": 200,\n        \"equals\": {\n          \"/available\": 128,\n          \"/name\": \"微型继电器\"\n        }\n      }\n    },\n    {\n      \"id\": \"allBins\",\n      \"title\": \"确认两个仓库都有货号\",\n      \"route\": \"list\",\n      \"params\": {\n        \"sku\": \"B-204\"\n      },\n      \"expect\": {\n        \"status\": 200,\n        \"count\": 2,\n        \"hasMore\": false\n      }\n    },\n    {\n      \"id\": \"noZero\",\n      \"title\": \"检查去掉前导零的编号\",\n      \"route\": \"locate\",\n      \"params\": {\n        \"sku\": \"7\"\n      },\n      \"expect\": {\n        \"status\": 404\n      }\n    }\n  ]\n}\n"}];
+const sampleArchive = 'UEsDBBQAAAgAAAAAIQCzqLNUgAEAAIABAAASAAAAbG9jYXRvci5yb3V0ZS5qc29uewogICJmb3JtYXQiOiAicm91dGUtY2FudmFzLzEiLAogICJ0YWJsZSI6ICJwYXJ0c19zdG9jayIsCiAgImNsYXNzIjogIkxvY2F0b3IiLAogICJtZXRob2QiOiAiZmluZF9iaW4iLAogICJwYXRoIjogIi9sb2NhdG9yIiwKICAibWFueSI6IGZhbHNlLAogICJpbnB1dHMiOiBbCiAgICB7CiAgICAgICJjb2x1bW4iOiAic2t1IiwKICAgICAgImtleSI6ICJza3UiLAogICAgICAib3BlcmF0b3IiOiAiPSIKICAgIH0KICBdLAogICJvdXRwdXRzIjogWwogICAgewogICAgICAiY29sdW1uIjogImRlcG90IiwKICAgICAgImtleSI6ICJ3YXJlaG91c2UiCiAgICB9LAogICAgewogICAgICAiY29sdW1uIjogInBhcnRfbmFtZSIsCiAgICAgICJrZXkiOiAicGFydCIKICAgIH0KICBdCn0KUEsDBBQAAAgAAAAAIQAutPAqYAEAAGABAAAQAAAAc3RvY2sucm91dGUuanNvbnsiZm9ybWF0Ijoicm91dGUtY2FudmFzXC8xIiwidGFibGUiOiJwYXJ0c19zdG9jayIsImNsYXNzIjoiUGFydFN0b2NrIiwibWV0aG9kIjoiZmluZF9zdG9jayIsInBhdGgiOiJcL3N0b2NrIiwibWFueSI6ZmFsc2UsImlucHV0cyI6W3siY29sdW1uIjoic2t1Iiwia2V5Ijoic2t1Iiwib3BlcmF0b3IiOiI9In0seyJjb2x1bW4iOiJkZXBvdCIsImtleSI6InNpdGUiLCJvcGVyYXRvciI6Ij0ifV0sIm91dHB1dHMiOlt7ImNvbHVtbiI6InBhcnRfbmFtZSIsImtleSI6Im5hbWUifSx7ImNvbHVtbiI6ImF2YWlsYWJsZSIsImtleSI6ImF2YWlsYWJsZSJ9LHsiY29sdW1uIjoicmVzZXJ2ZWQiLCJrZXkiOiJyZXNlcnZlZCJ9XX1QSwMEFAAACAAAAAAhAGPDpnl/AQAAfwEAAA8AAABiaW5zLnJvdXRlLmpzb257CiAgImZvcm1hdCI6ICJyb3V0ZS1jYW52YXMvMSIsCiAgInRhYmxlIjogInBhcnRzX3N0b2NrIiwKICAiY2xhc3MiOiAiSW52ZW50b3J5IiwKICAibWV0aG9kIjogImxpc3RfYmlucyIsCiAgInBhdGgiOiAiL2JpbnMiLAogICJtYW55IjogdHJ1ZSwKICAiaW5wdXRzIjogWwogICAgewogICAgICAiY29sdW1uIjogInNrdSIsCiAgICAgICJrZXkiOiAic2t1IiwKICAgICAgIm9wZXJhdG9yIjogIj0iCiAgICB9CiAgXSwKICAib3V0cHV0cyI6IFsKICAgIHsKICAgICAgImNvbHVtbiI6ICJkZXBvdCIsCiAgICAgICJrZXkiOiAid2FyZWhvdXNlIgogICAgfSwKICAgIHsKICAgICAgImNvbHVtbiI6ICJhdmFpbGFibGUiLAogICAgICAia2V5IjogImZyZWUiCiAgICB9CiAgXQp9ClBLAwQUAAAIAAAAACEAbQbwBPQEAAD0BAAACgAAAHN1aXRlLmpzb257CiAgImZvcm1hdCI6ICJyb3V0ZS1jaGVjay8xIiwKICAicGxhbnMiOiB7CiAgICAibG9jYXRlIjogImxvY2F0b3Iucm91dGUuanNvbiIsCiAgICAic3RvY2siOiAic3RvY2sucm91dGUuanNvbiIsCiAgICAibGlzdCI6ICJiaW5zLnJvdXRlLmpzb24iCiAgfSwKICAiY2FzZXMiOiBbCiAgICB7CiAgICAgICJpZCI6ICJvcmlnaW4iLAogICAgICAidGl0bGUiOiAi5a6a5L2N5pWj54Ot54mH5omA5Zyo5LuT5bqTIiwKICAgICAgInJvdXRlIjogImxvY2F0ZSIsCiAgICAgICJwYXJhbXMiOiB7CiAgICAgICAgInNrdSI6ICIwMDciCiAgICAgIH0sCiAgICAgICJleHBlY3QiOiB7CiAgICAgICAgInN0YXR1cyI6IDIwMCwKICAgICAgICAiZXF1YWxzIjogewogICAgICAgICAgIi93YXJlaG91c2UiOiAiU0hBIgogICAgICAgIH0KICAgICAgfQogICAgfSwKICAgIHsKICAgICAgImlkIjogInNhbWVCaW4iLAogICAgICAidGl0bGUiOiAi5qC45a+55ZCM5LuT55qE57un55S15ZmoIiwKICAgICAgInJvdXRlIjogInN0b2NrIiwKICAgICAgInBhcmFtcyI6IHsKICAgICAgICAic2t1IjogIkItMjA0IiwKICAgICAgICAic2l0ZSI6IHsKICAgICAgICAgICJmcm9tIjogIm9yaWdpbiIsCiAgICAgICAgICAiYXQiOiAiL3dhcmVob3VzZSIKICAgICAgICB9CiAgICAgIH0sCiAgICAgICJleHBlY3QiOiB7CiAgICAgICAgInN0YXR1cyI6IDIwMCwKICAgICAgICAiZXF1YWxzIjogewogICAgICAgICAgIi9hdmFpbGFibGUiOiAxMjgsCiAgICAgICAgICAiL25hbWUiOiAi5b6u5Z6L57un55S15ZmoIgogICAgICAgIH0KICAgICAgfQogICAgfSwKICAgIHsKICAgICAgImlkIjogImFsbEJpbnMiLAogICAgICAidGl0bGUiOiAi56Gu6K6k5Lik5Liq5LuT5bqT6YO95pyJ6LSn5Y+3IiwKICAgICAgInJvdXRlIjogImxpc3QiLAogICAgICAicGFyYW1zIjogewogICAgICAgICJza3UiOiAiQi0yMDQiCiAgICAgIH0sCiAgICAgICJleHBlY3QiOiB7CiAgICAgICAgInN0YXR1cyI6IDIwMCwKICAgICAgICAiY291bnQiOiAyLAogICAgICAgICJoYXNNb3JlIjogZmFsc2UKICAgICAgfQogICAgfSwKICAgIHsKICAgICAgImlkIjogIm5vWmVybyIsCiAgICAgICJ0aXRsZSI6ICLmo4Dmn6XljrvmjonliY3lr7zpm7bnmoTnvJblj7ciLAogICAgICAicm91dGUiOiAibG9jYXRlIiwKICAgICAgInBhcmFtcyI6IHsKICAgICAgICAic2t1IjogIjciCiAgICAgIH0sCiAgICAgICJleHBlY3QiOiB7CiAgICAgICAgInN0YXR1cyI6IDQwNAogICAgICB9CiAgICB9CiAgXQp9ClBLAQIUABQAAAgAAAAAIQCzqLNUgAEAAIABAAASAAAAAAAAAAAAAAAAAAAAAABsb2NhdG9yLnJvdXRlLmpzb25QSwECFAAUAAAIAAAAACEALrTwKmABAABgAQAAEAAAAAAAAAAAAAAAAACwAQAAc3RvY2sucm91dGUuanNvblBLAQIUABQAAAgAAAAAIQBjw6Z5fwEAAH8BAAAPAAAAAAAAAAAAAAAAAD4DAABiaW5zLnJvdXRlLmpzb25QSwECFAAUAAAIAAAAACEAbQbwBPQEAAD0BAAACgAAAAAAAAAAAAAAAADqBAAAc3VpdGUuanNvblBLBQYAAAAABAAEAPMAAAAGCgAAAAA=';
+"use strict";
+const m = RouteList;
+const el = (id) => document.getElementById(id);
+const make = (tag, text = "", cls = "") => {
+  const n = document.createElement(tag);
+  if (text !== "") n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
+};
+const click = (id, fn) => el(id).addEventListener("click", fn);
+const serial = (n) => String(n + 1).padStart(2, "0");
+const options = (node, entries, value) => {
+  node.replaceChildren(
+    ...entries.map(([key, label]) => {
+      const opt = make("option", label);
+      opt.value = key;
+      return opt;
+    }),
+  );
+  node.value = value;
+};
+const clone = (v) => JSON.parse(JSON.stringify(v));
+const focus = (id) => {
+  const field = el(id);
+  if (field && !field.disabled) field.focus({ preventScroll: true });
+};
+function jump(node) {
+  node.focus({ preventScroll: true });
+  node.scrollIntoView?.({ block: "nearest" });
+}
+const notice = (message = "", failed = false) => {
+  el("notice").textContent = message;
+  el("notice").classList.toggle("error", failed);
+};
+let doc = m.open(files),
+  active = 1,
+  sample = true,
+  state;
+let undo = [],
+  redo = [],
+  mergeKey = "",
+  revision = 0,
+  counter = 0,
+  saved = 0;
+let copyTicket = 0,
+  importTicket = 0;
+const labels = new Map();
+const current = () => doc.cases[active];
+const routeFor = (c) => doc.routes[c.route];
+const titleOf = (c) => c.title.trim() || c.id;
+const present = (c) => serial(doc.cases.indexOf(c)) + "　" + titleOf(c);
+const dirty = () => revision !== saved;
+const take = () => ({ active, revision, data: JSON.stringify(doc.cases) });
+function remember(stack, entry) {
+  stack.push(entry);
+  let bytes = 0;
+  for (let i = stack.length - 1; i >= 0; --i) {
+    bytes += stack[i].data.length * 2;
+    if ((stack.length - i > 32 || bytes > 6 * 1024 * 1024) && i < stack.length - 1) {
+      stack.splice(0, i + 1);
+      break;
+    }
+  }
+}
+function invalidate() {
+  copyTicket++;
+  importTicket++;
+  el("copyNotice").textContent = "";
+  notice();
+}
+function history(from, to) {
+  if (!from.length) return;
+  remember(to, take());
+  const item = from.pop();
+  doc.cases = JSON.parse(item.data);
+  revision = item.revision;
+  active = item.active;
+  mergeKey = "";
+  invalidate();
+  render();
+  jump(el("caseTitle"));
+}
+function change(work, target = "", typing = false) {
+  if (!typing || mergeKey !== target) remember(undo, take());
+  redo = [];
+  mergeKey = typing ? target : "";
+  revision = ++counter;
+  invalidate();
+  work();
+  if (typing) {
+    refresh();
+    return;
+  }
+  render();
+  if (target) focus(target);
+}
+function selectCase(index, jumpTo = true) {
+  mergeKey = "";
+  active = index;
+  render();
+  if (jumpTo) {
+    jump(el("caseTitle"));
+  }
+}
+function button(title, fn, cls = "") {
+  const b = make("button", title, cls);
+  b.type = "button";
+  b.addEventListener("click", fn);
+  return b;
+}
+function control(tag, id, label, cls) {
+  const node = make(tag, "", cls);
+  node.id = id;
+  node.setAttribute("aria-label", label);
+  return node;
+}
+function select(id, label, list, value, apply, cls = "") {
+  const field = control("select", id, label, cls);
+  options(field, list, value);
+  field.addEventListener("change", () => change(() => apply(field.value), id));
+  return field;
+}
+function bindText(node, apply) {
+  node.addEventListener("input", () => change(() => apply(node.value), node.id, true));
+  node.addEventListener("blur", () => {
+    mergeKey = "";
+  });
+}
+function mark(parent, field, id) {
+  const msg = make("p", "", "issue");
+  msg.id = "error-" + field;
+  msg.hidden = true;
+  parent.append(msg);
+  labels.set(field, { msg, id, original: id });
+}
+const types = [
+  ["text", "文本"],
+  ["number", "数字"],
+  ["empty", "空串"],
+];
+const special = [
+  ["null", "null"],
+  ["true", "true"],
+  ["false", "false"],
+];
+const rowList = Array.from({ length: 50 }, (_, i) => [String(i), "第 " + (i + 1) + " 行"]);
+const column = (p, row, key) => m.outputPath(p, key, row ?? 0);
+function pathPicker(parent, field, p, val, label, flag = false) {
+  let pick;
+  try {
+    pick = m.decodePath(p, val.at, "", flag);
+  } catch {
+    pick = { key: "", row: 0 };
+  }
+  const extra = flag && p.many && pick.row === null;
+  if (p.many && !extra) {
+    parent.append(
+      select(
+        field + "-row",
+        label + "所在行",
+        rowList,
+        String(pick.row),
+        (i) => {
+          val.at = column(p, i, pick.key);
+        },
+        "row",
+      ),
+    );
+  }
+  const choices = p.outputs.map((o) => [o.key, o.key]);
+  if (extra) choices.unshift(["", "hasMore（列表）"]);
+  if (!pick.key && !extra) choices.unshift(["", "选择返回字段"]);
+  parent.append(
+    select(
+      field + "-path",
+      label + "返回字段",
+      choices,
+      extra ? "" : pick.key,
+      (key) => {
+        val.at = extra && !key ? "/hasMore" : column(p, pick.row, key);
+      },
+      "mono",
+    ),
+  );
+}
+function usable(c) {
+  return c.status === "200" && c.count !== "0";
+}
+function sourceOptions() {
+  return doc.cases.slice(0, active).filter(usable);
+}
+function setSource(data, c) {
+  data.from = c.id;
+  const route = routeFor(c);
+  data.at = m.outputPath(route, route.outputs[0].key);
+}
+function kindPicker(id, label, data, test) {
+  const list = test ? [...types, ...special] : types.slice();
+  const sources = test ? [] : sourceOptions();
+  if (!test && (sources.length || data.kind === "link")) list.push(["link", "引用"]);
+  return select(id + "-kind", label + "取值方式", list, data.kind, (kind) => {
+    const old = data.kind;
+    data.kind = kind;
+    if (kind === "link") {
+      if (sources.length) setSource(data, sources[0]);
+      else data.kind = old;
+    } else if (data.value === undefined) data.value = "";
+  });
+}
+function valueEditor(id, human, data, limit) {
+  if (data.kind === "link") return make("code", "↓ 选择来源", "fixed");
+  if (data.kind === "empty") return make("span", "空文本（0 字符）", "fixed");
+  if (data.kind !== "text" && data.kind !== "number") return make("code", data.kind, "fixed");
+  const node = control(
+    "input",
+    id + "-value",
+    human + (data.kind === "text" ? "文本值" : "数值"),
+    "mono",
+  );
+  node.type = "text";
+  node.autocomplete = "off";
+  node.spellcheck = false;
+  // Native maxlength would truncate a paste before validation can flag it.
+  node.title = data.kind === "number" ? "数字最多 256 个字符" : "文本最多 " + limit + " 个字符";
+  node.placeholder = data.kind === "number" ? "如 128 或 128.0" : "输入文本";
+  node.value = data.value;
+  bindText(node, (v) => {
+    data.value = v;
+  });
+  return node;
+}
+function paramRow(p) {
+  const key = p.key,
+    id = "in-" + key,
+    data = current().params[key];
+  const group = make("div", "", "fieldBlock");
+  const row = make("div", "", "param" + (data.kind === "link" ? " connected" : ""));
+  const top = make("div", "", "inputLine");
+  const name = make("div", "", "paramName");
+  name.append(make("code", key), make("span", p.column + " " + p.operator));
+  const label = "参数 " + key + " 的";
+  top.append(name, kindPicker(id, label, data, false), valueEditor(id, label, data, 512));
+  row.append(top);
+  let target = elValueTarget(data, id);
+  if (data.kind === "link") {
+    const prev = doc.cases.slice(0, active);
+    const source = prev.find((c) => c.id === data.from);
+    const choices = prev.filter((c) => usable(c) || c === source);
+    const list = choices.map((c) => [c.id, present(c) + (!usable(c) ? "（无可用行）" : "")]);
+    if (!source) list.unshift(["", "选择来源"]);
+    const to = make("div", "", "linkTo");
+    const from = make("div");
+    from.append(
+      make("span", "来源用例"),
+      select(id + "-from", label + "来源用例", list, source?.id || "", (v) => {
+        const next = choices.find((c) => c.id === v);
+        if (next) setSource(data, next);
+      }),
+    );
+    const at = make("div");
+    at.append(make("span", "传给 " + key + " 的字段"));
+    const pick = make("div", "", "pick");
+    if (source) pathPicker(pick, id, routeFor(source), data, label);
+    at.append(pick);
+    to.append(from, at);
+    row.append(to);
+    target = id + "-from";
+  }
+  group.append(row);
+  mark(group, id, target);
+  return group;
+}
+function elValueTarget(data, id) {
+  return id + (data.kind === "text" || data.kind === "number" ? "-value" : "-kind");
+}
+function ruleRow(rule, n) {
+  const route = routeFor(current()),
+    id = "rule-" + n,
+    human = "第 " + (n + 1) + " 项预期的";
+  const block = make("div", "", "ruleBlock");
+  const row = make("div", "", "rule" + (route.many ? " listRule" : ""));
+  const field = make("div", "", "rulePath");
+  pathPicker(field, id, route, rule, human, true);
+  const remove = button("×", () => change(() => current().rules.splice(n, 1), "addRule"), "removeField");
+  remove.setAttribute("aria-label", "移除第 " + (n + 1) + " 项字段检查");
+  remove.title = "移除字段检查";
+  row.append(field, kindPicker(id, human, rule, true), valueEditor(id, human, rule, 2048), remove);
+  block.append(row);
+  mark(
+    block,
+    id,
+    rule.value === "" && ["text", "number"].includes(rule.kind) ? id + "-value" : id + "-path",
+  );
+  return block;
+}
+
+function drawFlow() {
+  const node = el("flow");
+  node.replaceChildren();
+  const refs = Object.entries(current().params).filter(([, v]) => v.kind === "link");
+  const children = m.dependents(doc.cases, current().id);
+  if (!refs.length && !children.length) {
+    node.hidden = true;
+    return;
+  }
+  node.hidden = false;
+  if (refs.length) node.append(make("p", "当前参数从哪里来", "flowLabel"));
+  for (const [key, link] of refs) {
+    const i = doc.cases.findIndex((c) => c.id === link.from);
+    if (i === -1) continue;
+    const box = make("div", "", "flow");
+    const target = button(present(doc.cases[i]), () => selectCase(i));
+    target.setAttribute("aria-label", "转到来源用例 " + present(doc.cases[i]));
+    box.append(target, make("code", link.at + " → " + key));
+    node.append(box);
+  }
+  if (children.length) {
+    const label = make("p", "由以下用例引用", "flowLabel");
+    node.append(label);
+    for (const c of children.slice(0, 4)) {
+      const box = make("div", "", "flow");
+      box.append(button(present(c), () => selectCase(doc.cases.indexOf(c))));
+      node.append(box);
+    }
+    if (children.length > 4)
+      node.append(make("p", "另有 " + (children.length - 4) + " 条引用。", "flowLabel"));
+  }
+}
+let alarms = [];
+function drawRail() {
+  const rail = el("cases");
+  const pos = rail.scrollTop;
+  rail.replaceChildren(
+    ...doc.cases.map((c, i) => {
+      const li = make("li");
+      const b = button("", () => selectCase(i), "case");
+      b.id = "pick-" + i;
+      if (i === active) b.setAttribute("aria-current", "step");
+      const head = make("span", "", "stepHeading");
+      head.append(make("span", serial(i), "num"), make("strong", titleOf(c)));
+      const sub = make("span", "", "stepMeta");
+      sub.append(make("span", routeFor(c).path + " · " + c.status), make("strong"));
+      b.append(head, sub);
+      li.append(b);
+      return li;
+    }),
+  );
+  alarms = Array.from(rail.querySelectorAll(".stepMeta strong"));
+  rail.scrollTop = pos;
+  const selected = el("pick-" + active);
+  if (rail.clientHeight) {
+    const top = selected.getBoundingClientRect().top - rail.getBoundingClientRect().top;
+    if (top < 0) rail.scrollTop += top - 3;
+    else if (top + selected.offsetHeight > rail.clientHeight)
+      rail.scrollTop += top + selected.offsetHeight - rail.clientHeight + 4;
+  }
+}
+function arranged(delta) {
+  const rows = doc.cases.slice();
+  rows.splice(active + delta, 0, rows.splice(active, 1)[0]);
+  return rows;
+}
+function available() {
+  const cases = doc.cases;
+  el("prev").disabled = active === 0;
+  el("next").disabled = active === cases.length - 1;
+  const blocked = m.dependents(cases, current().id);
+  const up = active > 0 && !m.orderOK(arranged(-1));
+  const down = active < cases.length - 1 && !m.orderOK(arranged(1));
+  el("up").disabled = active === 0 || up;
+  el("down").disabled = active === cases.length - 1 || down;
+  el("add").disabled = el("duplicate").disabled = cases.length >= 300;
+  el("remove").disabled = blocked.length > 0 || cases.length === 1;
+  const notes = [];
+  if (up || down) notes.push("来源必须排在引用它的用例前面。");
+  if (blocked.length) notes.push("本步被 " + blocked.length + " 条用例引用，解除引用后可删除。");
+  if (cases.length === 1) notes.push("至少保留一条用例。");
+  if (cases.length >= 300) notes.push("每份清单最多 300 条用例。");
+  el("orderNote").hidden = notes.length === 0;
+  el("orderNote").textContent = notes.join("");
+}
+function refresh() {
+  state = m.validate(doc);
+  const issues = state.issues,
+    counts = new Map();
+  for (const i of issues) counts.set(i.index, (counts.get(i.index) || 0) + 1);
+  const error = issues[0];
+  el("save").disabled = el("save").hidden = Boolean(error);
+  el("locate").hidden = !error;
+  el("locate").textContent = error && error.index < 0 ? "查看限制" : "定位问题";
+  el("exportBelow").disabled = el("exportBelow").hidden = Boolean(error);
+  el("preview").disabled = Boolean(error);
+  el("undo").disabled = !undo.length;
+  el("redo").disabled = !redo.length;
+  el("brief").textContent = !sample
+    ? "已打开 " + Object.keys(doc.routes).length + " 份方案。编辑不会改写原文件。"
+    : dirty() || revision
+      ? "正在编辑样例。下载的原始样例不含你的改动。"
+      : "先用编号 007 找到仓库，再查同仓的继电器。";
+  el("dirty").textContent = dirty() ? "未导出" : revision ? "已请求导出" : "";
+  el("statusTitle").textContent = error ? issues.length + " 处待改" : "格式通过";
+  el("statusTitle").closest(".review").classList.toggle("failing", !!error);
+  const detail = error
+    ? (error.index < 0 ? "" : "第 " + (error.index + 1) + " 步 · ") + error.reason
+    : doc.cases.length + " 条用例 · " + state.links + " 处参数引用";
+  if (el("statusDetail").textContent !== detail) el("statusDetail").textContent = detail;
+  el("firstError").hidden = !error || error.index < 0;
+  el("total").textContent = doc.cases.length + " 步";
+  const heading = el("pick-" + active).querySelector(".stepHeading strong");
+  if (heading.textContent !== titleOf(current())) heading.textContent = titleOf(current());
+  for (const [i, alarm] of alarms.entries()) {
+    const message = counts.has(i) ? counts.get(i) + " 处待改" : "";
+    if (alarm.textContent !== message) alarm.textContent = message;
+  }
+  for (const [key, label] of labels) {
+    const invalid = issues.find((e) => e.index === active && e.field === key);
+    const msg = label.msg;
+    const requested = invalid?.target && key + "-" + invalid.target;
+    const id = requested && el(requested) ? requested : label.original;
+    if (label.id !== id) {
+      el(label.id)?.removeAttribute("aria-invalid");
+      el(label.id)?.removeAttribute("aria-describedby");
+      label.id = id;
+    }
+    const control = el(id);
+    msg.hidden = !invalid;
+    msg.textContent = invalid?.reason || "";
+    if (!control) continue;
+    if (invalid) {
+      control.setAttribute("aria-invalid", "true");
+      control.setAttribute("aria-describedby", msg.id);
+    } else {
+      control.removeAttribute("aria-invalid");
+      control.removeAttribute("aria-describedby");
+    }
+  }
+  if (error && !el("source").hidden) showSource(false);
+  const exposed = el("source").hidden ? "" : state.json;
+  if (el("output").value !== exposed) el("output").value = exposed;
+}
+function render() {
+  const c = current(),
+    p = routeFor(c);
+  labels.clear();
+  for (const old of el("editor").querySelectorAll(".issue")) old.remove();
+  el("tag").textContent = sample ? "双仓样例" : "本地文件";
+  el("restart").textContent = sample ? "重置样例" : "打开双仓样例";
+  el("caseTitle").textContent = "用例 " + serial(active);
+  el("title").value = c.title;
+  el("route").textContent = "GET " + p.path;
+  el("method").textContent = p.model + "." + p.method;
+  el("mode").textContent = p.many ? "列表" : "单条";
+  el("table").textContent = p.table;
+  mark(el("title").parentElement, "title", "title");
+  el("params").replaceChildren(...p.inputs.map(paramRow));
+  const statuses = [["200", "200 · 成功"]];
+  if (!p.many) statuses.push(["404", "404 · 未找到"], ["409", "409 · 不唯一"]);
+  options(el("status"), statuses, c.status);
+  el("status").disabled = p.many;
+  el("expect").hidden = c.status !== "200";
+  el("statusNote").hidden = c.status === "200";
+  el("statusNote").textContent =
+    c.status === "200"
+      ? ""
+      : "本步只检查状态码。" + (c.rules.length ? "已有的字段检查暂时保留在编辑器中，不会导出。" : "");
+  el("listOptions").hidden = !p.many;
+  options(
+    el("count"),
+    [["", "不限"], ...Array.from({ length: 51 }, (_, n) => [String(n), n + " 行"])],
+    c.count,
+  );
+  options(
+    el("more"),
+    [
+      ["", "不限"],
+      ["true", "还有"],
+      ["false", "没有"],
+    ],
+    c.more,
+  );
+  mark(el("count").parentElement, "count", "count");
+  mark(el("more").parentElement, "more", "more");
+  el("rules").replaceChildren(...(c.status === "200" ? c.rules.map(ruleRow) : []));
+  el("addRule").disabled = !newPath();
+  el("addRule").textContent = !el("addRule").disabled
+    ? "＋ 检查返回字段"
+    : c.rules.length === 30
+      ? "已达 30 项检查"
+      : p.many && c.count === "0"
+        ? "预期列表为空"
+        : "字段已全部选择";
+  const routes = Object.entries(doc.routes);
+  const selected = el("choose").value;
+  options(
+    el("choose"),
+    routes.map(([id, r]) => [id, r.path + " · " + r.method]),
+    doc.routes[selected] ? selected : c.route,
+  );
+  el("fileCount").textContent = routes.length + " 个";
+  el("fileList").replaceChildren(
+    ...routes.map(([id, r]) => {
+      const item = make("li");
+      item.append(make("code", r.file), make("span", id + " · " + r.path));
+      return item;
+    }),
+  );
+  drawRail();
+  drawFlow();
+  available();
+  refresh();
+}
+function newPath() {
+  const c = current(),
+    p = routeFor(c);
+  if (c.rules.length >= 30 || c.status !== "200") return "";
+  const used = new Set(c.rules.map((r) => r.at));
+  const size = p.many ? (c.count === "" ? 50 : Number(c.count)) : 1;
+  for (let i = 0; i < size; i++) {
+    for (const field of p.outputs) {
+      const at = m.outputPath(p, field.key, i);
+      if (!used.has(at)) return at;
+    }
+  }
+  return "";
+}
+
+function showSource(on) {
+  el("source").hidden = !on;
+  el("output").value = on ? state.json : "";
+  if (!on) {
+    copyTicket++;
+    el("copyNotice").textContent = "";
+  }
+  el("preview").setAttribute("aria-expanded", String(on));
+  el("preview").textContent = on ? "收起 suite.json" : "预览 suite.json";
+  if (on) jump(el("sourceTitle"));
+}
+let pending = null;
+function decide(title, detail, label, done) {
+  const d = el("decision");
+  el("confirmTitle").textContent = title;
+  el("confirmDetail").textContent = detail;
+  el("confirm").textContent = label;
+  pending = done;
+  if (typeof d.showModal === "function") d.showModal();
+  else d.setAttribute("open", "");
+  el("cancel").focus();
+}
+function endDecision(agree) {
+  const action = pending;
+  pending = null;
+  const d = el("decision");
+  if (typeof d.close === "function") d.close();
+  else d.removeAttribute("open");
+  if (agree && action) action();
+}
+click("confirm", () => endDecision(true));
+click("cancel", () => endDecision(false));
+el("decision").addEventListener("cancel", () => {
+  pending = null;
+});
+
+function replace(next, demo) {
+  const load = () => {
+    invalidate();
+    undo = [];
+    redo = [];
+    revision = saved = 0;
+    mergeKey = "";
+    doc = next;
+    active = demo ? 1 : 0;
+    sample = demo;
+    el("choose").replaceChildren();
+    showSource(false);
+    render();
+    notice(demo ? "已打开原始样例。" : "文件已在本机打开，原文件没有改动。");
+    jump(el("caseTitle"));
+  };
+  if (dirty() || (!sample && demo)) {
+    decide("替换当前清单？", "此操作会清空本页的编辑历史。未导出的改动无法找回。", "替换清单", load);
+  } else load();
+}
+click("restart", () => replace(m.open(files), true));
+click("open", () => el("picker").click());
+el("picker").addEventListener("change", async () => {
+  const list = [...el("picker").files];
+  el("picker").value = "";
+  if (!list.length) return;
+  const ticket = ++importTicket;
+  notice("正在本机检查文件…");
+  try {
+    if (list.length > 41) throw new Error("单次最多选择 40 份方案和 suite.json。");
+    const incoming = [];
+    for (const file of list) {
+      if (/^suite\s*\(\d+\)\.json$/i.test(file.name))
+        throw new Error("浏览器给文件加了序号。请先在新目录中改回 suite.json，再与方案一起打开。");
+      const limit = file.name === "suite.json" ? 1048576 : 64000;
+      if (!file.name.endsWith(".route.json") && file.name !== "suite.json")
+        throw new Error("请选择 .route.json 和可选的 suite.json，请勿选择数据库。");
+      if (file.size > limit) throw new Error("文件过大。每份方案限 64,000 字节，清单限 1 MiB。");
+      let text;
+      try {
+        text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+          await file.arrayBuffer(),
+        );
+      } catch {
+        throw new Error("无法读取文件，请检查它是否为 UTF-8 文本。");
+      }
+      if (ticket !== importTicket) return;
+      incoming.push({ name: file.name, text });
+    }
+    const next = m.open(incoming);
+    notice();
+    replace(next, false);
+  } catch (err) {
+    if (ticket === importTicket) notice("未替换当前清单。" + err.message, true);
+  }
+});
+function download(body, type, file) {
+  const link = make("a");
+  let url;
+  try {
+    url = URL.createObjectURL(new Blob([body], { type }));
+    link.href = url;
+    link.download = file;
+    document.body.append(link);
+    link.click();
+    return true;
+  } catch {
+    notice("无法请求下载，请检查浏览器权限。清单也可以在预览区复制。", true);
+    return false;
+  } finally {
+    link.remove();
+    if (url) setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+}
+function save() {
+  const { json, issues } = m.validate(doc);
+  if (!json || issues.length) {
+    refresh();
+    return;
+  }
+  if (download(json, "application/json;charset=utf-8", "suite.json")) {
+    saved = revision;
+    mergeKey = "";
+    refresh();
+    notice("已请求下载。请确认 suite.json 保存成功，放在对应的 .route.json 方案旁。");
+  }
+}
+click("save", save);
+click("exportBelow", save);
+click("original", () => {
+  const bytes = Uint8Array.from(atob(sampleArchive), (c) => c.charCodeAt(0));
+  if (download(bytes, "application/zip", "route-sample.zip"))
+    notice("原始样例包含三份方案和一份清单，不含你的编辑。解压到新目录后可选中四个文件一起打开。");
+});
+click("preview", () => {
+  if (state.json) showSource(el("source").hidden);
+});
+click("closeSource", () => {
+  showSource(false);
+  jump(el("preview"));
+});
+click("copy", async () => {
+  if (!state.json || el("source").hidden) return;
+  const ticket = ++copyTicket;
+  const text = state.json;
+  try {
+    await navigator.clipboard.writeText(text);
+    if (ticket === copyTicket) el("copyNotice").textContent = "已复制当前清单，请仅在可信环境中粘贴。";
+  } catch {
+    if (ticket !== copyTicket || el("source").hidden) return;
+    el("output").value = text;
+    el("output").focus();
+    el("output").select();
+    el("copyNotice").textContent = "已选中清单，请手动复制。";
+  }
+});
+function locate() {
+  const issue = state.issues[0];
+  if (!issue) return;
+  if (issue.index < 0) {
+    jump(el("statusDetail"));
+    return;
+  }
+  selectCase(issue.index, false);
+  const target = labels.get(issue.field);
+  const field = (target && el(target.id)) || el("caseTitle");
+  jump(field);
+  if (field.tagName === "INPUT") field.select();
+}
+click("firstError", locate);
+click("locate", locate);
+click("next", () => {
+  if (active < doc.cases.length - 1) selectCase(active + 1);
+});
+click("prev", () => {
+  if (active > 0) selectCase(active - 1);
+});
+click("list", () => jump(el("pick-" + active)));
+function help(on) {
+  el("guide").hidden = !on;
+  el("help").setAttribute("aria-expanded", String(on));
+  jump(el(on ? "guideTitle" : "help"));
+}
+click("help", () => help(el("guide").hidden));
+click("closeHelp", () => help(false));
+click("undo", () => history(undo, redo));
+click("redo", () => history(redo, undo));
+click("add", () => {
+  if (doc.cases.length >= 300) return;
+  change(() => {
+    doc.cases.push(m.blank(doc, el("choose").value, m.nextId(doc.cases)));
+    active = doc.cases.length - 1;
+  });
+  jump(el("title"));
+});
+click("duplicate", () => {
+  if (doc.cases.length >= 300) return;
+  change(() => {
+    const c = clone(current());
+    c.id = m.nextId(doc.cases);
+    if (c.title && c.title.length <= 63) c.title += " · 副本";
+    doc.cases.splice(++active, 0, c);
+  });
+  jump(el("title"));
+});
+click("remove", () => {
+  if (doc.cases.length <= 1 || m.dependents(doc.cases, current().id).length) return;
+  change(() => {
+    doc.cases.splice(active, 1);
+    active = Math.min(active, doc.cases.length - 1);
+  });
+  notice("已删除一条用例，可以撤销。");
+  jump(el("caseTitle"));
+});
+for (const [id, delta] of [
+  ["up", -1],
+  ["down", 1],
+]) {
+  click(id, () => {
+    if (active + delta < 0 || active + delta >= doc.cases.length) return;
+    const list = arranged(delta);
+    if (!m.orderOK(list)) return;
+    change(() => {
+      doc.cases = list;
+      active += delta;
+    });
+    jump(el("caseTitle"));
+  });
+}
+bindText(el("title"), (v) => {
+  current().title = v;
+});
+for (const id of ["status", "count", "more"]) {
+  el(id).addEventListener("change", () =>
+    change(() => {
+      current()[id] = el(id).value;
+    }, id),
+  );
+}
+click("addRule", () => {
+  const at = newPath();
+  if (!at) return;
+  const n = current().rules.length;
+  change(() => current().rules.push({ kind: "text", at, value: "" }));
+  jump(el("rule-" + n + "-value"));
+});
+window.addEventListener("beforeunload", (ev) => {
+  if (!dirty()) return;
+  ev.preventDefault();
+  ev.returnValue = true;
+});
+if (location.protocol === "file:") el("offline").hidden = true;
+render();
+
+})();</script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+{"format":"route-canvas\/1","table":"parts_stock","class":"PartStock","method":"find_stock","path":"\/stock","many":false,"inputs":[{"column":"sku","key":"sku","operator":"="},{"column":"depot","key":"site","operator":"="}],"outputs":[{"column":"part_name","key":"name"},{"column":"available","key":"available"},{"column":"reserved","key":"reserved"}]}
