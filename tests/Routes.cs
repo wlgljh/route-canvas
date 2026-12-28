@@ -24,8 +24,41 @@ namespace RouteCanvas
                 string script=Exporter.Python(r,t,true);
                 Check(script.Contains("class PartStock:") && script.Contains("def find_stock(_db, sku, site):"),"named exported method");
                 File.WriteAllText("out/parts.py",script,Exporter.Utf8);
+                var saved=Route.Unpack(File.ReadAllBytes("examples/stock.route.json"));
+                Check(Exporter.Python(saved,t,true)==script,"v1 stock plan still exports the same route");
+                Check(Exporter.Command(r,t,true)=="python route_find_stock.py --request \""+s+"\"","copy the demo command");
+                var sampleCall=Exporter.Call(r,t,true);
+                Check(sampleCall.Contains("import route_find_stock as route") &&
+                      sampleCall.Contains("route.PartStock.find_stock(db, sku=\"B-204\", site=\"SHA\")") &&
+                      script.Contains(sampleCall),"real call in source preview");
+                foreach (string modelName in new[]{"zip","any","ValueError","dispatch","open_snapshot","model"})
+                {
+                    var variant=Route.Unpack(saved.Pack(t));
+                    variant.Model=modelName;
+                    variant.Inputs[0].Key="db";
+                    variant.Inputs[1].Key="route";
+                    var body=Exporter.Python(variant,t,true);
+                    File.WriteAllText("out/alias_"+modelName+".py",body,Exporter.Utf8);
+                    Check(body.Contains("db=\"B-204\", route=\"SHA\""),"example preserves renamed keys for "+modelName);
+                }
+                var deps=db.Describe("depots");
+                var city=Route.Default(deps,true);
+                city.Inputs.Add(new Wire("city","city","="));
+                city.Model="Office";
+                city.Method="locate";
+                Check(Exporter.Command(city,deps,true).Contains("code=SHA&city=%E4%B8%8A%E6%B5%B7"),"UTF-8 sample parameters");
+                File.WriteAllText("out/city.py",Exporter.Python(city,deps,true),Exporter.Utf8);
+                var longPlan=Route.Unpack(saved.Pack(t));
+                longPlan.Model=new string('M',48);
+                longPlan.Method=new string('m',48);
+                foreach (string col in new[]{"part_name","available","reserved","unit_price","updated_on"})
+                    longPlan.Inputs.Add(new Wire(col,col,"="));
+                File.WriteAllText("out/long_call.py",Exporter.Python(longPlan,t,true),Exporter.Utf8);
                 string privateScript=Exporter.Python(r,t,false);
                 Check(!privateScript.Contains("B-204") && !privateScript.Contains("SHA") && !privateScript.Contains("微型继电器"),"no snapshot values in export");
+                Check(privateScript.Contains("route.open_snapshot(\"snapshot.sqlite\")") &&
+                      privateScript.Contains("sku=\"VALUE\", site=\"VALUE\"") &&
+                      privateScript.Contains("--db snapshot.sqlite"),"offline example has only placeholders");
                 File.WriteAllText("out/private.py",privateScript,Exporter.Utf8);
                 Check(!ok.Json.Contains("price") && !ok.Json.Contains("B-204"), "only enabled fields");
                 Check(Result.Run(db,t,r,"/stock?site=SZX&sku=B-204").Json.Contains("42"),"order independent parameters");

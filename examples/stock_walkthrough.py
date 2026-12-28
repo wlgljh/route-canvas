@@ -9,7 +9,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-from route_find_stock import dispatch
+from route_find_stock import PartStock, open_snapshot
 
 
 def make(file, shanghai):
@@ -36,15 +36,12 @@ def run(folder):
     for label, expected in (("before", 128), ("after", 116)):
         path = folder / (label + ".sqlite")
         make(path, expected)
-        db = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
-        try:
+        with open_snapshot(path) as db:
             for site, goal in (("SHA", expected), ("SZX", 42)):
-                status, body = dispatch(db, "/stock?sku=B-204&site=" + site)
+                status, body = PartStock.find_stock(db, sku="B-204", site=site)
                 if status != 200 or body["available"] != goal:
                     raise RuntimeError("unexpected inventory result")
                 result.setdefault(site, {})[label] = body["available"]
-        finally:
-            db.close()
     for row in result.values():
         row["delta"] = row["after"] - row["before"]
     return result

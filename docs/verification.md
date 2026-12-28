@@ -1,4 +1,20 @@
-# 1.0 验证记录
+# Route Canvas 验证记录
+
+## 1.0.1 · 2026 年 12 月 28 日
+
+1.0.0 的导出文件保留了方案里的类，但直接执行 `from route_find_stock import PartStock` 会报 `ImportError`。1.0.1 已补齐按类名导入、统一的 `model` 入口及 `open_snapshot`。升级后请从原方案重新导出。
+
+- Windows 11 x64 下分别用 `build.cmd` 和 `build.ps1` 编译。Windows SQLite 3.51.1 上主测试报告 242 项通过，另有 10 项工作台操作检查。把原先的 `stock.route.json` 载入后重新生成的脚本与当前样例逐字节相同。
+- Windows 上的 Python 3.10.20、3.11.15、3.12.7、3.13.13 与 WSL Ubuntu 上的 Python 3.14.4 各通过 [12 组测试](../tests/test_export.py)。每次均运行 10 种导出文件的示例调用和命令，包含中文字段值、长参数列表及 `zip`、`dispatch` 等特殊类名。命令行和直接调用的结果一致。
+- 实测读取关闭的副本、拒绝空路径、字段改名、退出时关闭连接、只读保护、单条和列表结果、回环 HTTP 请求。两份发行包分别解压运行了 6 个文档示例，上海仓变化 −12、深圳仓变化 0，`007` 命中库存 19，`7` 返回 404。
+- 代码页在 1250×720 和 1000×614 下离屏检查。未在真实显示器上手工验证剪贴板操作、不同 DPI 或 Windows 10。Windows 可执行文件未签名。
+
+| 1.0.1 发行文件 | SHA-256 |
+| --- | --- |
+| `RouteCanvas-win-x64.zip` | `9e9fd7ea6152429a44eb47512361ef931f85f922b97e85d64bd467b1b1ace7f4` |
+| `RouteCanvas-stock-example.zip` | `b710133270af03e02d4a469cac73fb2630196f948562dd62feb4357ae4a1cf55` |
+
+## 1.0.0
 
 2026 年 12 月 26 日。在 64 位 Windows 11 上使用 .NET Framework 编译器和系统 SQLite 3.51.1。样例数据全部虚构。
 

@@ -2,7 +2,7 @@
 
 把一张 SQLite 表接成能运行的 GET 查询。左边改请求参数，中间选数据列，右边看返回值。桌面端使用 Windows 自带的 SQLite，导出的 Python 单文件可独立运行。
 
-[下载 Windows x64 便携版](https://github.com/wlgljh/route-canvas/releases/latest/download/RouteCanvas-win-x64.zip) · [先看生成的 Python](examples/route_find_stock.py) · [示例方案](examples/stock.route.json) · [使用说明](GUIDE.md)
+[下载 Windows x64 便携版](https://github.com/wlgljh/route-canvas/releases/latest/download/RouteCanvas-win-x64.zip) · [试跑 Python 样例](examples/README.md) · [看导出源码](examples/route_find_stock.py) · [示例方案](examples/stock.route.json) · [使用说明](GUIDE.md)
 
 **[免安装体验双仓联调](https://wlgljh.github.io/route-canvas/)**　上海库存少 12 件，为什么一项未通过，却有两项变化？切换五组已运行的快照，核对七条查询和完整报告。
 
@@ -32,6 +32,26 @@ python route_find_stock.py --request "/stock?sku=B-204&site=SHA"
 ```json
 {"status": 200, "body": {"name": "微型继电器", "available": 128, "reserved": 24}}
 ```
+
+命令行输出是 JSON，中文可能显示为 Unicode 转义。上面的结果展示了解码后的内容。
+
+### 直接从 Python 导入
+
+从 1.0.1 起，在「看代码」页点「复制调用」，把代码保存到导出文件旁边的另一个 `.py` 文件中。默认样例也可以这样写。
+
+```python
+from route_find_stock import PartStock, open_snapshot
+
+with open_snapshot() as db:
+    status, body = PartStock.find_stock(db, sku="B-204", site="SZX")
+    print(status, body["available"])  # 200 42
+```
+
+[`007` 和 `7` 的对照、脚本接入和文件快照](examples/README.md) · [下载双仓样例包](https://github.com/wlgljh/route-canvas/releases/download/v1.0.1/RouteCanvas-stock-example.zip)
+
+![看代码页可分别复制命令、项目调用和完整源码](docs/python.png)
+
+### 临时 HTTP 测试
 
 也可运行 `python route_find_stock.py --serve` 做临时 HTTP 测试。只在本机 127.0.0.1 的随机端口监听，打印的地址包含临时访问路径。把 `?sku=B-204&site=SZX` 接在打印地址末尾即可查询。不要分享这个地址。10 分钟后自动结束，Ctrl+C 可提前结束。
 

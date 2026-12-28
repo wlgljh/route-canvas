@@ -1,9 +1,11 @@
 """Exercise the real generated files. No network connection leaves 127.0.0.1."""
 from contextlib import closing
+import ast
 import importlib.util
 import http.client
 import json
 import pathlib
+import shlex
 import sqlite3
 import subprocess
 import sys
@@ -23,6 +25,115 @@ def module(name):
 
 
 class AdapterTests(unittest.TestCase):
+    def test_distributed_example_and_renamed_file(self):
+        sample = OUT.parent/'examples'/'route_find_stock.py'
+        self.assertEqual(sample.read_bytes(), (OUT/'parts.py').read_bytes())
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = pathlib.Path(tmp)
+            (folder/'warehouse.py').write_bytes(sample.read_bytes())
+            code = ('from warehouse import PartStock, open_snapshot\n'
+                    'with open_snapshot() as db:\n'
+                    '    for code in ("007", "7"):\n'
+                    '        status, body = PartStock.find_stock(db, sku=code, site="SHA")\n'
+                    '        print(code, status, body.get("available", "-"))\n')
+            child = subprocess.run([sys.executable, '-B', '-c', code], cwd=tmp,
+                                   capture_output=True, check=True, timeout=10)
+            self.assertEqual(child.stdout.splitlines(), [b'007 200 19', b'7 404 -'])
+
+    def test_named_import_and_connection_lifetime(self):
+        # Check actual 'from ... import' in an isolated process, not just getattr.
+        code = ('from parts import PartStock, model, open_snapshot, dispatch\n'
+                'assert model is PartStock\n'
+                'with open_snapshot() as db:\n'
+                '    print(PartStock.find_stock(db, "007", "SHA")[1]["available"])\n'
+                '    print(dispatch(db,"/stock?site=SHA&sku=7")[0])\n')
+        result = subprocess.run([sys.executable, '-B', '-c', code], cwd=OUT,
+                                check=True, capture_output=True, timeout=10)
+        self.assertEqual(result.stdout.splitlines(), [b'19', b'404'])
+        m = module('parts')
+        self.assertIn("PartStock", dir(m))
+        self.assertFalse(hasattr(m, 'NoSuchClass'))
+        for fail in (False, True):
+            with self.subTest(fail=fail):
+                try:
+                    with m.open_snapshot() as db:
+                        with self.assertRaises(sqlite3.Error):
+                            db.execute("DELETE FROM parts_stock")
+                        if fail:
+                            raise LookupError('client exception')
+                except LookupError:
+                    self.assertTrue(fail)
+                with self.assertRaises(sqlite3.ProgrammingError):
+                    db.execute("SELECT 1")
+
+    def test_missing_snapshot_never_substitutes_demo(self):
+        m = module('parts')
+        with self.assertRaises(ValueError), m.open_snapshot(''):
+            self.fail('empty path was accepted')
+        with self.assertRaises(ValueError), module('private').open_snapshot():
+            self.fail('a real plan should require a snapshot')
+        with tempfile.TemporaryDirectory() as tmp:
+            absent = pathlib.Path(tmp) / 'missing.db'
+            with self.assertRaises(FileNotFoundError), m.open_snapshot(absent):
+                self.fail('a missing database was opened')
+            self.assertFalse(absent.exists())
+            result = subprocess.run([sys.executable, '-B', str(OUT/'parts.py'), '--db', '',
+                                     '--request', '/stock?sku=B-204&site=SHA'],
+                                    capture_output=True, timeout=10, cwd=tmp)
+            self.assertEqual((result.returncode, result.stdout), (2, b''))
+
+    def test_reuse_a_real_plan_and_close_the_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = pathlib.Path(tmp)
+            script = OUT.parent/'examples'/'stock_walkthrough.py'
+            subprocess.run([sys.executable, '-B', str(script), str(folder/'stock')],
+                           check=True, capture_output=True, timeout=10)
+            m = module('private')
+            path = folder/'stock'/'after.sqlite'
+            original = path.read_bytes()
+            with m.open_snapshot(path) as db:
+                self.assertEqual(m.PartStock.find_stock(db, sku='B-204', site='SHA'),
+                                 (200, dict(name='微型继电器', available=116, reserved=24)))
+                self.assertEqual(m.dispatch(db, '/stock?sku=B-204&site=SZX')[1]['available'], 42)
+            self.assertEqual(path.read_bytes(), original)
+            with self.assertRaises(sqlite3.ProgrammingError):
+                db.execute('SELECT 1')
+
+    def test_copyable_calls_match_commands(self):
+        # Reproduce the two snippets embedded by the C# exporter, including the
+        # unusual but valid user-selected names which might hide an API or built-in.
+        variants = ['parts', 'many', 'city', 'long_call']
+        variants += ['alias_' + name for name in
+                     ('any', 'zip', 'ValueError', 'open_snapshot', 'dispatch', 'model')]
+        for variant in variants:
+            with self.subTest(variant=variant), tempfile.TemporaryDirectory() as tmp:
+                m = module(variant)
+                self.assertIs(m.model, m._Model)
+                self.assertTrue(callable(m.dispatch) and callable(m.open_snapshot))
+                preamble, cli = m.__doc__.split('\nCommand line:\n')
+                code = preamble[preamble.index('import route_'):]
+                command = cli.splitlines()[0]
+                python, filename, flag, path = shlex.split(command)
+                self.assertEqual((python, flag), ('python', '--request'))
+                self.assertRegex(filename, r'^route_[A-Za-z0-9_]+\.py$')
+                self.assertTrue(filename.isascii())
+                folder = pathlib.Path(tmp)
+                (folder/filename).write_bytes((OUT/(variant+'.py')).read_bytes())
+                (folder/'run_example.py').write_text(code, encoding='utf8')
+
+                def execute(*args):
+                    res = subprocess.run([sys.executable, '-X', 'utf8', '-B', *args], cwd=folder,
+                                         check=True, capture_output=True, timeout=10)
+                    return res.stdout.decode('utf8')
+
+                status, payload = execute('run_example.py').strip().split(' ', 1)
+                via_cli = json.loads(execute(filename, flag, path))
+                self.assertEqual(int(status), 200)
+                self.assertEqual(via_cli, {'status': int(status), 'body': ast.literal_eval(payload)})
+                self.assertIn(command, execute(filename, '--help'))
+                with m.open_snapshot() as db:
+                    self.assertEqual(m.dispatch(db, path), (int(status), via_cli['body']))
+
     def test_two_snapshots(self):
         demo = OUT.parent / 'examples' / 'stock_walkthrough.py'
         with tempfile.TemporaryDirectory() as tmp:

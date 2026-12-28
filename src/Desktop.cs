@@ -126,7 +126,7 @@ namespace RouteCanvas
             g.Margin=Ui.M(16);
             dot.Width=7;dot.Height=7;dot.VerticalAlignment=VerticalAlignment.Center;dot.Margin=new Thickness(0,0,9,0);
             Ui.Put(g,dot);Ui.Put(g,status,1);indicator.Margin=Ui.M(13);Ui.Put(g,indicator,2);
-            Ui.Put(g,Ui.Row(Ui.Icon("lock",Ui.Quiet,12),Ui.Gap(5),Ui.T("本地只读",11.7,Ui.Sub),Ui.Gap(12),Ui.Meta("v1.0",Ui.Quiet,11.5)),3);
+            Ui.Put(g,Ui.Row(Ui.Icon("lock",Ui.Quiet,12),Ui.Gap(5),Ui.T("本地只读",11.7,Ui.Sub),Ui.Gap(12),Ui.Meta("v1.0.1",Ui.Quiet,11.5)),3);
             return Edge(g,new Thickness(0,1,0,0),"#0F1822");
         }
         private UIElement Rail()
@@ -328,7 +328,7 @@ namespace RouteCanvas
             try
             {
                 string script=Exporter.Python(R,Source,work.Database.IsSample);
-                var pick=new SaveFileDialog {Title="导出单文件 Python 适配器",FileName="route_"+R.Method+".py",DefaultExt=".py",
+                var pick=new SaveFileDialog {Title="导出单文件 Python 适配器",FileName=Exporter.FileName(R),DefaultExt=".py",
                     Filter="Python 源文件|*.py",AddExtension=true,OverwritePrompt=true};
                 if(pick.ShowDialog()!=true)return;
                 if(!pick.FileName.EndsWith(".py",StringComparison.OrdinalIgnoreCase))throw new IOException("导出文件需要 .py 后缀。");

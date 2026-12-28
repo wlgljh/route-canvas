@@ -136,16 +136,20 @@ namespace RouteCanvas
         {
             var page=Ui.G(null,new double[]{51,0,1,-1});
             string source=Exporter.Python(R,Source,work.Database.IsSample);
-            Ui.Put(page,TitleStrip("code","Python 单文件",Ui.ActionButton("复制源码","copy",()=>Copy(source))));
-            string file="route_"+R.Method+".py";
-            string parameters=R.Path+"?"+String.Join("&",R.Inputs.Select(w=>w.Key+"="+Uri.EscapeDataString(
-                work.Database.IsSample && R.TableName==Store.SampleTable && w.Column=="sku"?"B-204":
-                work.Database.IsSample && R.TableName==Store.SampleTable && w.Column=="depot"?"SHA":"VALUE")));
-            string cmd="python "+file+(work.Database.IsSample?"":" --db snapshot.sqlite")+" --request \""+parameters+"\"";
-            var example=Ui.Read(cmd,13.4,Ui.Aqua);example.MinHeight=22;example.MaxHeight=52;
-            var note=Ui.Stack(Ui.T(R.Signature,15,Ui.Ink,true,true),Ui.Gap(0,9),example,Ui.Gap(0,7),
-                Ui.Para("Python 3.10+，仅依赖标准库。按实际情况替换文件名和 VALUE。临时 HTTP 测试用 --serve 替换 --request 及其参数，仅监听本机，10 分钟后结束。",12.3,Ui.Sub));
-            note.Margin=new Thickness(19,16,16,15);
+            string call=Exporter.Call(R,Source,work.Database.IsSample);
+            string cmd=Exporter.Command(R,Source,work.Database.IsSample);
+            var actions=Ui.Row(
+                Ui.ActionButton("复制命令","copy",()=>Copy(cmd),false,"复制终端命令"),
+                Ui.Gap(7),Ui.ActionButton("复制调用","code",()=>Copy(call),false,"复制项目调用示例，放入同目录的另一个 .py 文件"),
+                Ui.Gap(7),Ui.ActionButton("复制源码","copy",()=>Copy(source),false,"复制完整 Python 源码"));
+            Ui.Put(page,TitleStrip("code","Python 单文件",actions));
+            var example=Ui.Read(cmd,13.4,Ui.Aqua);example.MinHeight=22;example.MaxHeight=62;
+            string hint=work.Database.IsSample
+                ? "命令使用内置样例。点「复制调用」，把示例粘到同目录的另一个 .py 文件即可运行。"
+                : "请替换 snapshot.sqlite 和 VALUE。点「复制调用」，把示例放在同目录的另一个 .py 文件里。";
+            var note=Ui.Stack(Ui.T("终端运行   /   Python 3.10+",13.4,Ui.Ink,true),Ui.Gap(0,7),example,Ui.Gap(0,5),
+                Ui.Para(hint+" 导出时改过文件名，请同步修改命令和导入名。",12.3,Ui.Sub));
+            note.Margin=new Thickness(19,13,16,12);
             Ui.Put(page,note,0,1);Ui.Put(page,Ui.Hair(),0,2);
             var text=Ui.Read(source,13.2,"#BDD0E1",false);text.Margin=new Thickness(18,14,4,4);
             Ui.Put(page,text,0,3);return page;

@@ -1,12 +1,23 @@
 # -*- coding: utf-8 -*-
-"""Standalone Route Canvas export. Requires Python 3.10+ with sqlite3.
+r"""Route Canvas · Python 3.10+ with sqlite3
 
-Run 'python route.py --help'. For snapshots, only use a trusted, closed,
-independent copy. With --serve it listens on a random loopback port for
-ten minutes. Only share generated files after checking all schema names.
+Call from a second file in the same folder (default export name):
+
+import route_find_stock as route
+
+with route.open_snapshot() as db:
+    status, body = route.PartStock.find_stock(db, sku="B-204", site="SHA")
+    print(status, body)
+
+Command line:
+python route_find_stock.py --request "/stock?sku=B-204&site=SHA"
+
+Use only a trusted, closed snapshot. Check schema names before sharing.
+The optional --serve listener is loopback-only and stops after ten minutes.
 """
 import argparse as _parser
 import base64 as _base64
+from contextlib import contextmanager as _contextmanager
 import json as _json
 import math as _math
 import pathlib as _pathlib
@@ -36,7 +47,7 @@ def _allow(action, arg1, arg2, database, trigger):
 
 
 def _open(db_file):
-    if db_file:
+    if db_file is not None:
         path = _pathlib.Path(db_file).resolve(strict=True)
         if (not path.is_file() or path.stat().st_size > 1024**3 or
                 any(_pathlib.Path(str(path) + s).exists() for s in ("-shm", "-journal", "-wal"))):
@@ -53,7 +64,7 @@ def _open(db_file):
         if hasattr(db, "setlimit"):
             db.setlimit(_sqlite.SQLITE_LIMIT_LENGTH, 1024**2)
             db.setlimit(_sqlite.SQLITE_LIMIT_ATTACHED, 0)
-        if not db_file:
+        if db_file is None:
             db.execute(_SCHEMA)
             query = 'INSERT INTO "' + _TABLE.replace('"', '""') + '" VALUES (' + ','.join('?' * len(_FIXTURES[0])) + ')'
             db.executemany(query, _FIXTURES)
@@ -70,6 +81,16 @@ def _open(db_file):
     except Exception:
         db.close()
         raise
+
+
+@_contextmanager
+def open_snapshot(db_file=None):
+    """Yield a read-only connection. Omit the path only for a built-in demo."""
+    db = _open(db_file)
+    try:
+        yield db
+    finally:
+        db.close()
 
 
 def _out(value):
@@ -132,7 +153,21 @@ def _define():
     return PartStock
 
 
-_Model = _define()
+model = _Model = _define()
+__all__ = tuple(dict.fromkeys(("dispatch", "open_snapshot", "model", model.__name__)))
+
+
+def __getattr__(name):
+    # A class can be called 'zip' or 'any'. Publishing that name as a global
+    # would hide the built-in used by the query itself. 'model' always works,
+    # even when the chosen class name matches one of the module functions.
+    if name == model.__name__:
+        return model
+    raise AttributeError(name)
+
+
+def __dir__():
+    return sorted(set(globals()) | set(__all__))
 
 
 def dispatch(db, target):
@@ -195,7 +230,7 @@ def _serve(db, seconds):
 
 
 def _main():
-    parser = _parser.ArgumentParser(description=__doc__)
+    parser = _parser.ArgumentParser(description=__doc__, formatter_class=_parser.RawDescriptionHelpFormatter)
     parser.add_argument("--db", metavar="CLOSED_COPY.sqlite", help="Trusted offline SQLite snapshot.")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--request", metavar="PATH?PARAM=VALUE", help="Read once and write a JSON envelope to stdout.")
@@ -204,15 +239,12 @@ def _main():
     if _sys.version_info < (3, 10):
         parser.error("Python 3.10 or newer is required.")
     try:
-        db = _open(args.db)
-        try:
+        with open_snapshot(args.db) as db:
             if args.serve:
                 _serve(db, 600)
             else:
                 code, data = dispatch(db, args.request)
                 print(_json.dumps({"status": code, "body": data}, ensure_ascii=True, allow_nan=False))
-        finally:
-            db.close()
     except (ValueError, OSError, _sqlite.Error):
         parser.error("Cannot read the selected snapshot. Check --db and the exported table.")
     except KeyboardInterrupt:

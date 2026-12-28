@@ -47,11 +47,30 @@ python route_find_stock.py --db snapshot.sqlite --request "/stock?sku=B-204&site
 
 需要实际 HTTP 通信时，用 --serve 替换 --request 及其参数。只允许本机临时测试。程序会打印含有临时路径的本机地址，不要转发、对外映射或用于生产。10 分钟后退出，也可按 Ctrl+C 停止。
 
+### 作为模块调用
+
+「看代码」页有三个复制按钮。**复制命令**用于终端，**复制调用**把调用示例放到剪贴板，**复制源码**复制整个适配器。先用「导出 Python」保存文件，再在同目录新建另一个脚本，例如 `check.py`，粘贴调用示例后运行 `python check.py`。
+
+```python
+import route_find_stock as route
+
+with route.open_snapshot() as db:
+    status, body = route.PartStock.find_stock(db, sku="007", site="SHA")
+    print(status, body.get("available"))  # 200 19
+    print(route.dispatch(db, "/stock?sku=7&site=SHA")[0])  # 404
+```
+
+- `open_snapshot()` 只在内置样例中可以省略文件名。读取自己的副本时使用 `open_snapshot("snapshot.sqlite")`，并在本机替换路径和示例中的 `VALUE`。快照只读，退出 `with` 时关闭。指定空路径或不存在的文件会报错。
+- 方法第一个参数是打开的连接，其余参数按方案里的请求名传入。建议使用字符串以保留前导零。使用 `dispatch` 时传入完整的相对路径。两种方式都返回状态码和结果，请先检查状态码再取字段。
+- 默认文件名为 `route_方法名.py`。若另存为 `warehouse.py`，把第一行改为 `import warehouse as route`。模块名需为有效的 Python 标识符，避免与系统包或调用脚本同名。
+- 可以通过 `route.model` 访问任意导出类。类名与 `dispatch` 或 `open_snapshot` 重名时，复制的示例会自动用 `route.model`，保留两个函数的用途。
+- 从 1.0.0 升级时，可以加载已保存的方案再导出。旧文件的命令行方式仍可使用，新接口需要重新导出。
+
 ## 库存变化实测
 
 目标是判断上海仓库存变动时，深圳仓有没有跟着变。这个练习用免费桌面版导出的真实查询，全部数据都是虚构的。
 
-解压[双仓样例包](https://github.com/wlgljh/route-canvas/releases/download/v1.0.0/RouteCanvas-stock-example.zip)，或从[示例文件夹](https://github.com/wlgljh/route-canvas/tree/main/examples)下载 `stock_walkthrough.py`、`route_find_stock.py` 和 `stock.route.json`。在这些文件所在的目录打开终端，执行下面的命令。需要 Python 3.10+，无需安装第三方包。
+解压[双仓样例包](https://github.com/wlgljh/route-canvas/releases/download/v1.0.1/RouteCanvas-stock-example.zip)，或从[示例文件夹](https://github.com/wlgljh/route-canvas/tree/main/examples)下载 `stock_walkthrough.py`、`route_find_stock.py` 和 `stock.route.json`。在这些文件所在的目录打开终端，执行下面的命令。需要 Python 3.10+，无需安装第三方包。
 
 ```sh
 python stock_walkthrough.py demo-stock

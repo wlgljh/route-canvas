@@ -53,6 +53,7 @@ namespace RouteCanvas
                     {
                         desktop.Go(page);
                         Draw(desktop,1250,720,"out/page"+page+".png");
+                        if(page==2) Draw(desktop,1000,614,"out/code-compact.png");
                     }
                 }
                 Draw(new Border { Background = Brushes.MidnightBlue, Child = new TextBlock {
